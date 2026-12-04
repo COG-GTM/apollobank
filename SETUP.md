@@ -29,7 +29,7 @@ sudo service postgresql start
 
 ## 1. Database
 
-Create a `postgres` superuser and the `expressbank` database. Credentials are hardcoded in `server/ormconfig.json` (`postgres` / `postgres`).
+Create a `postgres` superuser and the `expressbank` database. Credentials are hardcoded in `server/ormconfig.json` (`postgres` / `postgres`). They are public local-dev values: only use them on a single-user dev machine, not a shared host.
 
 ```bash
 # create role if missing
@@ -72,6 +72,8 @@ Server listens on `http://localhost:4000` (GraphQL at `/graphql`, playground ena
 
 ## 3. Client
 
+The server keeps the first terminal busy, so open a second terminal at the repository root:
+
 ```bash
 cd client
 npm install --no-package-lock
@@ -110,10 +112,10 @@ ESLINT_NO_DEV_ERRORS=true
 |---|---|
 | Blank page, console: `Cannot read properties of undefined (reading 'bind')` in `useQuery.ts` | Apollo v2/v3 client mismatch. Already fixed in `client/src/index.tsx` — make sure imports come from `@apollo/client`. |
 | `error:0308010C:digital envelope routines::unsupported` | Add `NODE_OPTIONS=--openssl-legacy-provider` to the `npm start` command. |
-| `npm error Invalid Version: ^1.2.5` on `npm install` in `server/` (or `npm run install:all`) | Install without the lockfile: `npm install --no-package-lock`. |
+| `npm error Invalid Version: ^1.2.5` on `npm install` in `server/` (or `npm run install:all`) | Install each app without its lockfile, from the repo root: `npm --prefix server install --no-package-lock && npm --prefix client install --no-package-lock`. |
 | Client `npm start` crashes with `ERR_PACKAGE_PATH_NOT_EXPORTED: Package subpath './lib/tokenize'` | The client was installed from its lockfile. In `client/`: `rm -rf node_modules && npm install --no-package-lock`. |
 | `ECONNREFUSED 127.0.0.1:5432` on server start | Postgres isn't running. `brew services start postgresql@14` (macOS) or `sudo service postgresql start` (Ubuntu). |
-| `password authentication failed for user "postgres"` | Create the role: `psql -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres';"`. |
+| `password authentication failed for user "postgres"` | macOS: create the role: `psql -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres';"`. Ubuntu: set its password: `sudo -u postgres psql -d postgres -c "ALTER ROLE postgres WITH PASSWORD 'postgres';"`. |
 | Dev server stuck on `Failed to compile` | TS errors are fatal without `TSC_COMPILE_ON_ERROR=true`. Re-export it and restart. |
 | `npx npm-force-resolutions` hangs | Needs network. Or remove it from `server/package.json`'s `preinstall` if you don't need the `minimist` resolution. |
 
