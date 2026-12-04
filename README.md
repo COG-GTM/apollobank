@@ -44,12 +44,17 @@ A fullstack GraphQL banking application built using React, Node & TypeScript.
 
 A root `package.json` provides a single command to start both the server (`:4000`) and client (`:3000`) together with prefixed, color-coded logs.
 
+Before the first start you need Node 18, PostgreSQL running on `localhost:5432` with an `expressbank` database owned by `postgres` / `postgres`, and a `server/.env` with `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` (any local values; login fails without them). [`SETUP.md`](./SETUP.md) has the commands for macOS and Ubuntu.
+
 First-time setup (installs root, server, and client deps):
 
 ```bash
 npm install
-npm run install:all
+npm --prefix server install --no-package-lock
+npm --prefix client install --no-package-lock
 ```
+
+> `--no-package-lock` is needed with the committed lockfiles: `npm run install:all` stops in `server/` with `npm error Invalid Version: ^1.2.5`, and installing the client from its lockfile makes `npm start` crash on Node 18 with `ERR_PACKAGE_PATH_NOT_EXPORTED: Package subpath './lib/tokenize'` (`postcss-safe-parser`). Installing without the lockfiles resolves fresh versions within the `package.json` ranges.
 
 Then start everything:
 
@@ -61,7 +66,7 @@ Other scripts:
 
 - `npm run dev` — same as `npm start`.
 - `npm run seed` — seed the database (see below).
-- `npm run install:all` — install dependencies in `server/` and `client/`.
+- `npm run install:all` — install dependencies in `server/` and `client/` from the lockfiles (currently fails, see above).
 
 For full prerequisites (Node 18, PostgreSQL, env vars), see [`SETUP.md`](./SETUP.md).
 
@@ -71,7 +76,7 @@ A seed script is provided to populate the database with example data for develop
 
 Prerequisites: PostgreSQL running locally with the credentials defined in `server/ormconfig.json` (database `expressbank`).
 
-From the `server/` directory:
+From the `server/` directory (or `npm run seed` from the repo root):
 
 ```bash
 npm run seed

@@ -1,6 +1,6 @@
 # Apollobank — Local Setup
 
-Quick guide to run the stack locally on macOS.
+Quick guide to run the stack locally on macOS or Ubuntu.
 
 ## Prerequisites
 
@@ -17,8 +17,13 @@ pg_isready     # accepting connections
 If you don't have Postgres:
 
 ```bash
+# macOS
 brew install postgresql@14
 brew services start postgresql@14
+
+# Ubuntu
+sudo apt-get install -y postgresql
+sudo service postgresql start
 ```
 
 ## 1. Database
@@ -32,7 +37,14 @@ psql -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgre
 createdb -O postgres expressbank
 ```
 
-Verify:
+On Ubuntu the `postgres` role already exists and your login user has no Postgres role, so run these instead:
+
+```bash
+sudo -u postgres psql -d postgres -c "ALTER ROLE postgres WITH PASSWORD 'postgres';"
+sudo -u postgres createdb -O postgres expressbank
+```
+
+Verify (password `postgres`):
 
 ```bash
 psql -h localhost -U postgres -d expressbank -c "SELECT 1;"
@@ -44,25 +56,24 @@ TypeORM is configured with `synchronize: true`, so tables are created automatica
 
 ```bash
 cd server
-cp -n .env.example .env 2>/dev/null || true   # if you keep one; otherwise create .env manually:
 cat > .env <<'EOF'
 ACCESS_TOKEN_SECRET=apollobank-access-secret-local-dev
 REFRESH_TOKEN_SECRET=apollobank-refresh-secret-local-dev
 EOF
 
-npm install
+npm install --no-package-lock
 npm run dev
 ```
 
 Server listens on `http://localhost:4000` (GraphQL at `/graphql`, playground enabled).
 
-> **Note:** the `preinstall` hook runs `npx npm-force-resolutions`. It needs network access on first install.
+> **Note:** plain `npm install` fails with `npm error Invalid Version: ^1.2.5` because of an invalid `minimist` entry in the committed `server/package-lock.json`; `--no-package-lock` skips the lockfile. The `preinstall` hook runs `npx npm-force-resolutions`, which needs network access on first install.
 
 ## 3. Client
 
 ```bash
 cd client
-npm install
+npm install --no-package-lock
 
 NODE_OPTIONS=--openssl-legacy-provider \
 TSC_COMPILE_ON_ERROR=true \
@@ -98,7 +109,9 @@ ESLINT_NO_DEV_ERRORS=true
 |---|---|
 | Blank page, console: `Cannot read properties of undefined (reading 'bind')` in `useQuery.ts` | Apollo v2/v3 client mismatch. Already fixed in `client/src/index.tsx` — make sure imports come from `@apollo/client`. |
 | `error:0308010C:digital envelope routines::unsupported` | Add `NODE_OPTIONS=--openssl-legacy-provider` to the `npm start` command. |
-| `ECONNREFUSED 127.0.0.1:5432` on server start | Postgres isn't running. `brew services start postgresql@14`. |
+| `npm error Invalid Version: ^1.2.5` on `npm install` in `server/` (or `npm run install:all`) | Install without the lockfile: `npm install --no-package-lock`. |
+| Client `npm start` crashes with `ERR_PACKAGE_PATH_NOT_EXPORTED: Package subpath './lib/tokenize'` | The client was installed from its lockfile. In `client/`: `rm -rf node_modules && npm install --no-package-lock`. |
+| `ECONNREFUSED 127.0.0.1:5432` on server start | Postgres isn't running. `brew services start postgresql@14` (macOS) or `sudo service postgresql start` (Ubuntu). |
 | `password authentication failed for user "postgres"` | Create the role: `psql -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres';"`. |
 | Dev server stuck on `Failed to compile` | TS errors are fatal without `TSC_COMPILE_ON_ERROR=true`. Re-export it and restart. |
 | `npx npm-force-resolutions` hangs | Needs network. Or remove it from `server/package.json`'s `preinstall` if you don't need the `minimist` resolution. |
