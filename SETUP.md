@@ -103,7 +103,7 @@ ESLINT_NO_DEV_ERRORS=true
 ## 4. First-time use
 
 1. Visit `http://localhost:3000`.
-2. Click **Sign Up** to create a user (or run `npm run seed` and log in as `demo@apollobank.com` / `password123`, see the README).
+2. Click **Sign Up** to create a user (or run `npm run seed` from the repo root and log in as `demo@apollobank.com` / `password123`; the seed deletes all existing users, accounts, cards and transactions first).
 3. Log in → Dashboard.
 
 ## Troubleshooting
