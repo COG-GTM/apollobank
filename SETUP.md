@@ -22,6 +22,7 @@ brew install postgresql@14
 brew services start postgresql@14
 
 # Ubuntu
+sudo apt-get update
 sudo apt-get install -y postgresql
 sudo service postgresql start
 ```
