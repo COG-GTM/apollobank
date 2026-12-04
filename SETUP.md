@@ -115,7 +115,7 @@ ESLINT_NO_DEV_ERRORS=true
 | `npm error Invalid Version: ^1.2.5` on `npm install` in `server/` (or `npm run install:all`) | Install each app without its lockfile, from the repo root: `npm --prefix server install --no-package-lock && npm --prefix client install --no-package-lock`. |
 | Client `npm start` crashes with `ERR_PACKAGE_PATH_NOT_EXPORTED: Package subpath './lib/tokenize'` | The client was installed from its lockfile. In `client/`: `rm -rf node_modules && npm install --no-package-lock`. |
 | `ECONNREFUSED 127.0.0.1:5432` on server start | Postgres isn't running. `brew services start postgresql@14` (macOS) or `sudo service postgresql start` (Ubuntu). |
-| `password authentication failed for user "postgres"` | macOS: create the role: `psql -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres';"`. Ubuntu: set its password: `sudo -u postgres psql -d postgres -c "ALTER ROLE postgres WITH PASSWORD 'postgres';"`. |
+| `password authentication failed for user "postgres"` | macOS: create the role: `psql -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres';"`, or if it already exists, reset its password: `psql -d postgres -c "ALTER ROLE postgres WITH PASSWORD 'postgres';"`. Ubuntu: set its password: `sudo -u postgres psql -d postgres -c "ALTER ROLE postgres WITH PASSWORD 'postgres';"`. |
 | Dev server stuck on `Failed to compile` | TS errors are fatal without `TSC_COMPILE_ON_ERROR=true`. Re-export it and restart. |
 | `npx npm-force-resolutions` hangs | Needs network. Or remove it from `server/package.json`'s `preinstall` if you don't need the `minimist` resolution. |
 
