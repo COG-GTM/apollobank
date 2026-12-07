@@ -1,6 +1,6 @@
 // Fails if any lockfile resolves `ws` to a version affected by CVE-2026-140009
 // (memory exhaustion; fixed in 8.23.0, 7.5.14, 6.2.7 and 5.2.8).
-const { test } = require("node:test");
+const { describe, test } = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -37,10 +37,12 @@ test("version check matches the advisory ranges", () => {
     for (const v of ["5.2.8", "6.2.7", "7.5.14", "8.23.0", "8.23.1"]) assert.strictEqual(isPatched(v), true, v);
 });
 
-for (const file of LOCKFILES) {
-    test(`${file} has no ws version affected by CVE-2026-140009`, () => {
-        const lock = JSON.parse(fs.readFileSync(path.join(__dirname, "..", file), "utf8"));
-        const vulnerable = wsEntries(lock).filter(([, version]) => !isPatched(version));
-        assert.deepStrictEqual(vulnerable, []);
-    });
-}
+describe("lockfiles have no ws version affected by CVE-2026-140009", () => {
+    for (const file of LOCKFILES) {
+        test(file, () => {
+            const lock = JSON.parse(fs.readFileSync(path.join(__dirname, "..", file), "utf8"));
+            const vulnerable = wsEntries(lock).filter(([, version]) => !isPatched(version));
+            assert.deepStrictEqual(vulnerable, []);
+        });
+    }
+});
