@@ -77,5 +77,16 @@
         "@types/react-helmet": "^6.1.0",
         "@types/react-router-dom": "^5.1.7",
         "@types/yup": "^0.29.11"
+    },
+    "overrides": {
+        "jsdom": {
+            "ws": "^7.5.14"
+        },
+        "webpack-dev-server": {
+            "ws": "^6.2.7"
+        },
+        "@graphql-tools/url-loader": {
+            "ws": "^7.5.14"
+        }
     }
 }
