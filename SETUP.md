@@ -5,7 +5,7 @@ Quick guide to run the stack locally on macOS.
 ## Prerequisites
 
 - **Node.js 18.x** (tested on 18.20). If you're on a newer Node, the `--openssl-legacy-provider` flag (used below) keeps `react-scripts@4` working.
-- **npm 8+**
+- **npm 8.3+** (`overrides` in `server/package.json` and `client/package.json` keep `ws` patched)
 - **PostgreSQL 14+** running on `localhost:5432`
 
 ```bash
