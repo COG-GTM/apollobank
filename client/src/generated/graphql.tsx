@@ -125,6 +125,7 @@ export type Query = {
   accounts: Array<Account>,
   account: Account,
   transactions: Array<Transaction>,
+  transaction: Transaction,
   cards: Array<Card>,
 };
 
@@ -136,6 +137,11 @@ export type QueryAccountArgs = {
 
 export type QueryTransactionsArgs = {
   currency: Scalars['String']
+};
+
+
+export type QueryTransactionArgs = {
+  id: Scalars['ID']
 };
 
 export type Transaction = {
