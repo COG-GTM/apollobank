@@ -78,8 +78,10 @@ const client = new ApolloClient({
             handleFetch: (accessToken) => {
                 setAccessToken(accessToken);
             },
-            handleError: (err) => {
-                setAccessToken('');
+            handleError: (err: Error & { statusCode?: number }) => {
+                if (err.statusCode === 401) {
+                    setAccessToken('');
+                }
                 console.warn('Your refresh token is invalid. Try to relogin');
                 console.error(err);
             },
