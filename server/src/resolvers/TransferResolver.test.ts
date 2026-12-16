@@ -46,6 +46,7 @@ describe("TransferResolver.transfer", () => {
 	let accountFindOne: jest.SpyInstance;
 	let debitExecute: jest.Mock;
 	let increment: jest.Mock;
+	let managerFindOne: jest.Mock;
 	let queryBuilder: Record<string, jest.Mock>;
 
 	const entries = (): LogEntry[] =>
@@ -66,9 +67,6 @@ describe("TransferResolver.transfer", () => {
 
 		jest.spyOn(User, "findOne").mockResolvedValue(sender);
 		accountFindOne = jest.spyOn(Account, "findOne").mockImplementation((async (arg: any) => {
-			if (typeof arg === "number") {
-				return { ...senderAccount, balance: senderAccount.balance - 100 };
-			}
 			if (arg.where.owner) {
 				return arg.where.currency === senderAccount.currency ? senderAccount : undefined;
 			}
@@ -88,9 +86,12 @@ describe("TransferResolver.transfer", () => {
 		queryBuilder.update.mockReturnValue(queryBuilder);
 		queryBuilder.set.mockReturnValue(queryBuilder);
 		queryBuilder.where.mockReturnValue(queryBuilder);
-		const manager = { createQueryBuilder: () => queryBuilder, increment };
+		managerFindOne = jest
+			.fn()
+			.mockImplementation(async () => ({ ...senderAccount, balance: senderAccount.balance - 100 }));
+		const manager = { createQueryBuilder: () => queryBuilder, increment, findOne: managerFindOne };
 		jest.spyOn(typeorm, "getConnection").mockReturnValue({
-			transaction: async (work: (m: any) => Promise<void>) => work(manager),
+			transaction: async (work: (m: any) => Promise<unknown>) => work(manager),
 		} as any);
 	});
 
@@ -351,18 +352,37 @@ describe("TransferResolver.transfer", () => {
 			expect(entries().find((e) => e.level === "ERROR")).toMatchObject({ error: "db down" });
 		});
 
-		it("fails loudly if the sender account cannot be reloaded after the transfer", async () => {
-			accountFindOne.mockImplementation((async (arg: any) => {
-				if (typeof arg === "number") return undefined;
-				return arg.where.owner ? senderAccount : recipientAccount;
-			}) as any);
+		it("rolls back and fails loudly if the sender account cannot be reloaded inside the transfer", async () => {
+			managerFindOne.mockResolvedValue(undefined);
 
 			await expect(resolver.transfer("GBP", RECIPIENT_IBAN, 100, context())).rejects.toThrow(
 				ErrorMessages.TRANSFER
 			);
 			expect(entries().find((e) => e.level === "ERROR")).toMatchObject({
-				error: "Sender account disappeared after a completed transfer",
+				error: "Sender account disappeared during the transfer",
 			});
+			expect(auditLogs().map((e) => e.action)).toEqual(["TRANSFER_REJECTED"]);
+		});
+
+		it("rolls back the debit when the recipient account is closed before the credit", async () => {
+			increment.mockResolvedValue({ affected: 0 });
+
+			await expect(resolver.transfer("GBP", RECIPIENT_IBAN, 100, context())).rejects.toThrow(
+				ErrorMessages.TRANSFER_RECIPIENT
+			);
+			expect(managerFindOne).not.toHaveBeenCalled();
+			expect(infoLogs()).toEqual([
+				expect.objectContaining({ outcome: "RECIPIENT_NOT_FOUND", reasonCode: "RECIPIENT_NOT_FOUND" }),
+			]);
+			expect(auditLogs().map((e) => e.action)).toEqual(["TRANSFER_REJECTED"]);
+		});
+
+		it("checks funds before looking up the recipient so unfunded callers can not probe IBANs", async () => {
+			await expect(resolver.transfer("GBP", "GB00 UNKNOWN", 5000, context())).rejects.toThrow(
+				ErrorMessages.TRANSFER_INSUFFICIENT_FUNDS
+			);
+			expect(accountFindOne).toHaveBeenCalledTimes(1);
+			expect(infoLogs()[0].outcome).toBe("INSUFFICIENT_FUNDS");
 		});
 
 		it("keeps the customer's result when a log line cannot be written and reports it on stderr", async () => {

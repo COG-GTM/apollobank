@@ -163,6 +163,16 @@ export class TransferResolver {
 
 		attempt.accountId = senderAccount.id;
 
+		const insufficientFunds = new TransferRejection(
+			TransferOutcome.INSUFFICIENT_FUNDS,
+			TransferReasonCode.INSUFFICIENT_FUNDS,
+			ErrorMessages.TRANSFER_INSUFFICIENT_FUNDS
+		);
+
+		if (senderAccount.balance < amount) {
+			throw insufficientFunds;
+		}
+
 		const recipientAccount: Account | undefined = await Account.findOne({
 			where: { iban: recipient.trim(), currency: fromCurrency },
 			relations: ["owner"],
@@ -184,18 +194,8 @@ export class TransferResolver {
 			);
 		}
 
-		const insufficientFunds = new TransferRejection(
-			TransferOutcome.INSUFFICIENT_FUNDS,
-			TransferReasonCode.INSUFFICIENT_FUNDS,
-			ErrorMessages.TRANSFER_INSUFFICIENT_FUNDS
-		);
-
-		if (senderAccount.balance < amount) {
-			throw insufficientFunds;
-		}
-
 		// Debit only while the balance still covers the amount, so concurrent transfers can not overdraw
-		await getConnection().transaction(async (manager) => {
+		const updatedAccount: Account = await getConnection().transaction(async (manager) => {
 			const debit = await manager
 				.createQueryBuilder()
 				.update(Account)
@@ -207,7 +207,23 @@ export class TransferResolver {
 				throw insufficientFunds;
 			}
 
-			await manager.increment(Account, { id: recipientAccount.id }, "balance", amount);
+			const credit = await manager.increment(Account, { id: recipientAccount.id }, "balance", amount);
+
+			if (credit.affected !== 1) {
+				throw new TransferRejection(
+					TransferOutcome.RECIPIENT_NOT_FOUND,
+					TransferReasonCode.RECIPIENT_NOT_FOUND,
+					ErrorMessages.TRANSFER_RECIPIENT
+				);
+			}
+
+			const reloaded: Account | undefined = await manager.findOne(Account, senderAccount.id);
+
+			if (!reloaded) {
+				throw new Error("Sender account disappeared during the transfer");
+			}
+
+			return reloaded;
 		});
 
 		log("AUDIT", "transfer_state_change", {
@@ -222,12 +238,6 @@ export class TransferResolver {
 			action: "TRANSFER_CREDIT",
 			reasonCode: TransferReasonCode.SUCCESS,
 		});
-
-		const updatedAccount: Account | undefined = await Account.findOne(senderAccount.id);
-
-		if (!updatedAccount) {
-			throw new Error("Sender account disappeared after a completed transfer");
-		}
 
 		return { account: updatedAccount, message: SuccessMessages.TRANSFER };
 	}
