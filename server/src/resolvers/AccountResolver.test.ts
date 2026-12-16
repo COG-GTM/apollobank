@@ -290,6 +290,19 @@ describe("AccountResolver nickname", () => {
 			expect(updateSpy).not.toHaveBeenCalled();
 			expect(store[2].nickname).toBeNull();
 		});
+
+		it("returns NOT_FOUND when the account is deleted between lookup and update", async () => {
+			updateSpy.mockResolvedValue({ affected: 0 });
+
+			const response = await execute({ accountId: "10", nickname: "Bills" });
+
+			expect(firstError(response)).toEqual({
+				message: "Account not found.",
+				code: "NOT_FOUND",
+				path: ["setAccountNickname"],
+			});
+			expect(response.data).toBeNull();
+		});
 	});
 
 	describe("authentication", () => {

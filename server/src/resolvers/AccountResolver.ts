@@ -13,6 +13,7 @@ import {
 	ID,
 } from "type-graphql";
 import { ApolloError, AuthenticationError } from "apollo-server-express";
+import { UpdateResult } from "typeorm";
 import { MyContext } from "../MyContext";
 import { User } from "../entity/User";
 import { Account } from "../entity/Account";
@@ -340,11 +341,16 @@ export class AccountResolver {
 			throw new ApolloError(ErrorMessages.ACCOUNT_NOT_FOUND, "NOT_FOUND");
 		}
 
+		let updateResult: UpdateResult;
 		try {
-			await Account.update({ id: account.id }, { nickname: normalizedNickname });
+			updateResult = await Account.update({ id: account.id }, { nickname: normalizedNickname });
 		} catch (error) {
 			console.error(error);
 			throw new ApolloError(ErrorMessages.SET_ACCOUNT_NICKNAME, "INTERNAL_SERVER_ERROR");
+		}
+
+		if (updateResult.affected === 0) {
+			throw new ApolloError(ErrorMessages.ACCOUNT_NOT_FOUND, "NOT_FOUND");
 		}
 
 		account.nickname = normalizedNickname;
