@@ -50,6 +50,19 @@ describe("normalizeNickname", () => {
 		);
 	});
 
+	it.each(["a\uD800b", "\uDC00", "ab\uD83D"])(
+		"rejects unpaired surrogate in %p with BAD_USER_INPUT naming nickname",
+		(input) => {
+			expect(() => normalizeNickname(input)).toThrow(
+				expect.objectContaining({
+					message: "Nickname must not contain invalid Unicode characters.",
+					extensions: expect.objectContaining({ code: "BAD_USER_INPUT" }),
+					invalidArgs: ["nickname"],
+				})
+			);
+		}
+	);
+
 	it.each(["a\u0000b", "a\rb", "a\u2028b", "\u0007bell"])(
 		"rejects control character in %p with BAD_USER_INPUT naming nickname",
 		(input) => {

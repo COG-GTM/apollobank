@@ -22,6 +22,7 @@ export const NICKNAME_MAX_LENGTH = 40;
 const MAX_ACCOUNT_ID = 2147483647;
 const ACCOUNT_ID_PATTERN = /^[1-9]\d{0,9}$/;
 const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 /**
  * Parses a GraphQL account ID into a positive Postgres integer ID
@@ -48,6 +49,12 @@ export const normalizeNickname = (nickname: string | null | undefined): string |
 
 	if (CONTROL_CHARACTERS.test(trimmed)) {
 		throw new UserInputError(ErrorMessages.NICKNAME_CONTROL_CHARACTERS, {
+			invalidArgs: ["nickname"],
+		});
+	}
+
+	if (LONE_SURROGATE.test(trimmed)) {
+		throw new UserInputError(ErrorMessages.NICKNAME_INVALID_CHARACTERS, {
 			invalidArgs: ["nickname"],
 		});
 	}

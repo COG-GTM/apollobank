@@ -17,5 +17,6 @@ export enum ErrorMessages {
 	INVALID_ACCOUNT_ID = "Account ID must be a positive integer.",
 	NICKNAME_TOO_LONG = "Nickname must be 40 characters or fewer.",
 	NICKNAME_CONTROL_CHARACTERS = "Nickname must not contain control characters.",
+	NICKNAME_INVALID_CHARACTERS = "Nickname must not contain invalid Unicode characters.",
 	SET_ACCOUNT_NICKNAME = "Failed to update the account nickname. Please try again.",
 }
