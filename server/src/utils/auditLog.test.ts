@@ -1,21 +1,31 @@
-import { logTransferAudit, sanitizeReasonCode } from "./auditLog";
+import { logTransferAudit, parseReasonCode } from "./auditLog";
 
-describe("sanitizeReasonCode", () => {
+describe("parseReasonCode", () => {
 	it("returns null for missing or blank reason codes", () => {
-		expect(sanitizeReasonCode(undefined)).toBeNull();
-		expect(sanitizeReasonCode(null)).toBeNull();
-		expect(sanitizeReasonCode("   \n\t ")).toBeNull();
+		expect(parseReasonCode(undefined)).toBeNull();
+		expect(parseReasonCode(null)).toBeNull();
+		expect(parseReasonCode("   \n\t ")).toBeNull();
 	});
 
-	it("strips control and line-separator characters to prevent log injection", () => {
-		const sanitized = sanitizeReasonCode('SAVINGS\n{"action":"FORGED"}\r\u2028\u0000');
-
-		expect(sanitized).toBe('SAVINGS {"action":"FORGED"}');
-		expect(sanitized).not.toMatch(/[\r\n\u2028\u0000]/);
+	it.each(["RENT", "HOUSE_DEPOSIT", "A", "CODE_123", "A".repeat(32)])("accepts the approved code %p", (code) => {
+		expect(parseReasonCode(code)).toBe(code);
 	});
 
-	it("caps the reason code length at 64 characters", () => {
-		expect(sanitizeReasonCode("A".repeat(100))).toHaveLength(64);
+	it("trims surrounding whitespace from an approved code", () => {
+		expect(parseReasonCode("  RENT ")).toBe("RENT");
+	});
+
+	it.each([
+		"rent",
+		"House deposit",
+		"A".repeat(33),
+		"JOHN SMITH",
+		"jane@example.com",
+		"RENT-2026",
+		'RENT\n{"action":"FORGED"}',
+		"RENT\u0000",
+	])("rejects the non-approved code %p", (code) => {
+		expect(parseReasonCode(code)).toBeUndefined();
 	});
 });
 

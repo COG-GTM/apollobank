@@ -6,7 +6,7 @@ import { MyContext } from "../MyContext";
 import { Account } from "../entity/Account";
 import { Transaction } from "../entity/Transaction";
 import { exceedsUsdThreshold, getFxRate } from "../utils/fx";
-import { logTransferAudit, sanitizeReasonCode } from "../utils/auditLog";
+import { logTransferAudit, parseReasonCode } from "../utils/auditLog";
 import { ErrorMessages, SuccessMessages } from "../utils/messages";
 
 export const HIGH_VALUE_TRANSFER_THRESHOLD = 10000;
@@ -91,12 +91,17 @@ export class TransferResolver {
 			throw new UserInputError(ErrorMessages.TRANSFER_AMOUNT_TOO_LARGE);
 		}
 
-		const sanitizedReasonCode = sanitizeReasonCode(reasonCode);
+		const validReasonCode = parseReasonCode(reasonCode);
+
+		if (validReasonCode === undefined) {
+			throw new UserInputError(ErrorMessages.TRANSFER_INVALID_REASON_CODE);
+		}
+
 		const requireHighValueApproval = () => {
 			if (confirmed !== true) {
 				throw new UserInputError(ErrorMessages.TRANSFER_CONFIRMATION_REQUIRED);
 			}
-			if (!sanitizedReasonCode) {
+			if (!validReasonCode) {
 				throw new UserInputError(ErrorMessages.TRANSFER_REASON_REQUIRED);
 			}
 		};
@@ -197,7 +202,7 @@ export class TransferResolver {
 				throw error;
 			}
 
-			logTransferAudit({ userId, accountId: fromId, action: "TRANSFER_FAILED", reasonCode: sanitizedReasonCode });
+			logTransferAudit({ userId, accountId: fromId, action: "TRANSFER_FAILED", reasonCode: validReasonCode });
 			throw new ApolloError(ErrorMessages.TRANSFER_FAILED, "INTERNAL_SERVER_ERROR");
 		}
 
@@ -205,7 +210,7 @@ export class TransferResolver {
 			userId,
 			accountId: result.fromAccount.id,
 			action: "TRANSFER_DEBIT",
-			reasonCode: sanitizedReasonCode,
+			reasonCode: validReasonCode,
 			amount: result.amountDebited,
 			currency: result.fromAccount.currency,
 		});
@@ -213,7 +218,7 @@ export class TransferResolver {
 			userId,
 			accountId: result.toAccount.id,
 			action: "TRANSFER_CREDIT",
-			reasonCode: sanitizedReasonCode,
+			reasonCode: validReasonCode,
 			amount: result.amountCredited,
 			currency: result.toAccount.currency,
 		});

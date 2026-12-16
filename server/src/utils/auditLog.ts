@@ -9,24 +9,18 @@ export interface TransferAuditEntry {
 	currency?: string;
 }
 
-const MAX_REASON_CODE_LENGTH = 64;
+export const REASON_CODE_PATTERN = /^[A-Z0-9_]{1,32}$/;
 
 /**
- * Strips control and line-separator characters (log injection), collapses whitespace and caps the length.
- * Returns null when nothing meaningful is left.
+ * Returns the trimmed reason code, null when it is missing or blank, or undefined when it is not an approved
+ * code format (so free text, PII or log-injection payloads never reach the audit log).
  */
-export const sanitizeReasonCode = (reasonCode: string | null | undefined): string | null => {
-	if (typeof reasonCode !== "string") {
+export const parseReasonCode = (reasonCode: string | null | undefined): string | null | undefined => {
+	const trimmed = typeof reasonCode === "string" ? reasonCode.trim() : "";
+	if (!trimmed) {
 		return null;
 	}
-
-	const sanitized = reasonCode
-		.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, " ")
-		.replace(/\s+/g, " ")
-		.trim()
-		.slice(0, MAX_REASON_CODE_LENGTH);
-
-	return sanitized.length > 0 ? sanitized : null;
+	return REASON_CODE_PATTERN.test(trimmed) ? trimmed : undefined;
 };
 
 /**

@@ -23,6 +23,7 @@ export enum ErrorMessages {
 	TRANSFER_AMOUNT_TOO_SMALL = "The converted transfer amount must be at least 1 whole currency unit.",
 	TRANSFER_CONFIRMATION_REQUIRED = "Transfers over $10,000 (USD equivalent) require explicit confirmation (confirmed: true).",
 	TRANSFER_REASON_REQUIRED = "Transfers over $10,000 (USD equivalent) require a non-empty reasonCode.",
+	TRANSFER_INVALID_REASON_CODE = "reasonCode must be 1-32 uppercase letters, digits or underscores (e.g. HOUSE_DEPOSIT).",
 	TRANSFER_NOT_FOUND = "Account not found.",
 	TRANSFER_UNSUPPORTED_CURRENCY = "Transfers between these currencies are not supported.",
 	TRANSFER_INSUFFICIENT_FUNDS = "You do not have sufficient funds to make this transfer.",

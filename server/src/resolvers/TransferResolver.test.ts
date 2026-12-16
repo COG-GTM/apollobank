@@ -281,15 +281,20 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 			expect(auditEntries().map((entry) => entry.reasonCode)).toEqual([null, null]);
 		});
 
-		it("sanitizes the reasonCode against log injection", async () => {
-			await transfer("1", "3", 5, undefined, 'RENT\n{"action":"FORGED"}\r\u2028');
+		it.each(['RENT\n{"action":"FORGED"}\r\u2028', "paid to John Smith", "rent", "A".repeat(33)])(
+			"rejects the non-approved reasonCode %p before touching the DB or the audit log",
+			async (reasonCode) => {
+				await expectApolloError(transfer("1", "3", 5, undefined, reasonCode), "BAD_USER_INPUT", ErrorMessages.TRANSFER_INVALID_REASON_CODE);
+				await expectApolloError(transfer("1", "3", 15000, true, reasonCode), "BAD_USER_INPUT", ErrorMessages.TRANSFER_INVALID_REASON_CODE);
+				expect(getConnectionSpy).not.toHaveBeenCalled();
+				expect(logSpy).not.toHaveBeenCalled();
+			}
+		);
 
-			const lines = logSpy.mock.calls.map(([line]) => line as string);
-			lines.forEach((line) => expect(line).not.toMatch(/[\r\n\u2028]/));
-			expect(auditEntries().map((entry) => entry.reasonCode)).toEqual([
-				'RENT {"action":"FORGED"}',
-				'RENT {"action":"FORGED"}',
-			]);
+		it("logs an approved reasonCode trimmed", async () => {
+			await transfer("1", "3", 5, undefined, "  RENT  ");
+
+			expect(auditEntries().map((entry) => entry.reasonCode)).toEqual(["RENT", "RENT"]);
 		});
 
 		it("never logs PII or account balances", async () => {
