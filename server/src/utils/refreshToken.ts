@@ -5,11 +5,6 @@ import { createAccessToken, createRefreshToken } from "./auth";
 import { sendRefreshToken } from "./sendRefreshToken";
 import { ErrorMessages } from "./messages";
 
-const rejectRefresh = (res: Response, status: number, code: string, message: string) => {
-	sendRefreshToken(res, "");
-	return res.status(status).send({ ok: false, accessToken: "", error: { code, message } });
-};
-
 /**
  * POST /refresh_token handler
  * Exchanges a valid refresh token cookie for a new access token and rotates the cookie
@@ -30,7 +25,11 @@ export const refreshToken = async (req: Request, res: Response) => {
 		payload = verify(token, process.env.REFRESH_TOKEN_SECRET!);
 	} catch (err) {
 		console.log(err);
-		return rejectRefresh(res, 401, "UNAUTHENTICATED", ErrorMessages.REFRESH_TOKEN_INVALID);
+		return res.status(401).send({
+			ok: false,
+			accessToken: "",
+			error: { code: "UNAUTHENTICATED", message: ErrorMessages.REFRESH_TOKEN_INVALID },
+		});
 	}
 
 	let user: User | undefined;
@@ -47,11 +46,19 @@ export const refreshToken = async (req: Request, res: Response) => {
 	}
 
 	if (!user) {
-		return rejectRefresh(res, 401, "UNAUTHENTICATED", ErrorMessages.REFRESH_TOKEN_INVALID);
+		return res.status(401).send({
+			ok: false,
+			accessToken: "",
+			error: { code: "UNAUTHENTICATED", message: ErrorMessages.REFRESH_TOKEN_INVALID },
+		});
 	}
 
 	if (user.tokenVersion !== payload.tokenVersion) {
-		return rejectRefresh(res, 401, "UNAUTHENTICATED", ErrorMessages.REFRESH_TOKEN_REVOKED);
+		return res.status(401).send({
+			ok: false,
+			accessToken: "",
+			error: { code: "UNAUTHENTICATED", message: ErrorMessages.REFRESH_TOKEN_REVOKED },
+		});
 	}
 
 	sendRefreshToken(res, createRefreshToken(user));

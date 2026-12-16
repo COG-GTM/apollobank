@@ -78,7 +78,7 @@ describe("refreshToken handler", () => {
 			accessToken: "",
 			error: { code: "UNAUTHENTICATED", message: ErrorMessages.REFRESH_TOKEN_REVOKED },
 		});
-		expect(res.cookie).toHaveBeenCalledWith("jid", "", expect.anything());
+		expect(res.cookie).not.toHaveBeenCalled();
 	});
 
 	it("rejects a tampered or invalid refresh token with 401 UNAUTHENTICATED", async () => {
