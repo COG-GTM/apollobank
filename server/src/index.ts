@@ -11,6 +11,7 @@ import { User } from "./entity/User";
 import { createAccessToken, createRefreshToken } from "./utils/auth";
 import { sendRefreshToken } from "./utils/sendRefreshToken";
 import { createTypeOrmConnection } from "./utils/createTypeOrmConnection";
+import { formatError } from "./utils/formatError";
 import { createConnection } from "typeorm";
 import { CardResolver } from "./resolvers/CardResolver";
 import "dotenv/config";
@@ -76,6 +77,7 @@ import "reflect-metadata";
 		introspection: true,
 		playground: true,
 		context: ({ req, res }) => ({ req, res }),
+		formatError,
 	});
 
 	appolloServer.applyMiddleware({ app, cors: false });
