@@ -49,6 +49,7 @@ export type Mutation = {
    __typename?: 'Mutation',
   logout: Scalars['Boolean'],
   revokeRefreshTokensForUser: Scalars['Boolean'],
+  signOutAllDevices: Scalars['Boolean'],
   login: LoginResponse,
   register: Scalars['Boolean'],
   updatePassword: Scalars['Boolean'],
