@@ -5,7 +5,7 @@ import { isAuth } from "../middleware";
 import { MyContext } from "../MyContext";
 import { Account } from "../entity/Account";
 import { Transaction } from "../entity/Transaction";
-import { getFxRate } from "../utils/fx";
+import { exceedsUsdThreshold, getFxRate } from "../utils/fx";
 import { logTransferAudit, sanitizeReasonCode } from "../utils/auditLog";
 import { ErrorMessages, SuccessMessages } from "../utils/messages";
 
@@ -85,22 +85,25 @@ export class TransferResolver {
 		}
 
 		const sanitizedReasonCode = sanitizeReasonCode(reasonCode);
-
-		if (amount > HIGH_VALUE_TRANSFER_THRESHOLD) {
+		const requireHighValueApproval = () => {
 			if (confirmed !== true) {
 				throw new UserInputError(ErrorMessages.TRANSFER_CONFIRMATION_REQUIRED);
 			}
 			if (!sanitizedReasonCode) {
 				throw new UserInputError(ErrorMessages.TRANSFER_REASON_REQUIRED);
 			}
+		};
+
+		if (amount > HIGH_VALUE_TRANSFER_THRESHOLD) {
+			requireHighValueApproval();
 		}
 
-		// Account balances are stored in whole currency units (integer column), matching the `exchange` mutation.
-		const amountDebited = Math.round(amount);
-
-		if (amountDebited < 1) {
-			throw new UserInputError(ErrorMessages.TRANSFER_AMOUNT_TOO_SMALL);
+		// Account balances are stored in whole currency units (integer column), so fractional amounts are rejected, never rounded.
+		if (!Number.isInteger(amount)) {
+			throw new UserInputError(ErrorMessages.TRANSFER_FRACTIONAL_AMOUNT);
 		}
+
+		const amountDebited = amount;
 
 		let result: TransferResult;
 
@@ -125,6 +128,10 @@ export class TransferResolver {
 
 				if (exchangeRate === undefined) {
 					throw new UserInputError(ErrorMessages.TRANSFER_UNSUPPORTED_CURRENCY);
+				}
+
+				if (exceedsUsdThreshold(amountDebited, fromAccount.currency, HIGH_VALUE_TRANSFER_THRESHOLD)) {
+					requireHighValueApproval();
 				}
 
 				if (fromAccount.balance - amountDebited < 0) {

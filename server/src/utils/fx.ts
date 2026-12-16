@@ -19,3 +19,11 @@ export const getFxRate = (fromCurrency: string, toCurrency: string): number | un
 		? rates[toCurrency]
 		: undefined;
 };
+
+/**
+ * Whether a whole-unit amount is worth more than `thresholdUsd` in USD. Currencies without a USD rate count as over.
+ */
+export const exceedsUsdThreshold = (amount: number, currency: string, thresholdUsd: number): boolean => {
+	const rate = getFxRate(currency, "USD");
+	return rate === undefined || amount * Math.round(rate * 100) > thresholdUsd * 100;
+};

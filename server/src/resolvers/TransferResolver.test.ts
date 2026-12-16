@@ -52,6 +52,8 @@ const seedDb = (): Db => ({
 		{ id: 4, ownerId: USER_ID, currency: "JPY", balance: 1000 },
 		{ id: 5, ownerId: OTHER_USER_ID, currency: "EUR", balance: 1000 },
 		{ id: 6, ownerId: USER_ID, currency: "GBP", balance: 100 },
+		{ id: 7, ownerId: USER_ID, currency: "USD", balance: 20000 },
+		{ id: 8, ownerId: USER_ID, currency: "GBP", balance: 20000 },
 	],
 	transactions: [],
 });
@@ -320,11 +322,12 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 			expect(auditEntries().map((entry) => entry.reasonCode)).toEqual(["HOUSE_DEPOSIT", "HOUSE_DEPOSIT"]);
 		});
 
-		it("does not require confirmation at exactly 10,000", async () => {
-			const result = await transfer("1", "3", 10000);
+		it("does not require confirmation at exactly USD 10,000", async () => {
+			const result = await transfer("7", "2", 10000);
 
 			expect(result.amountDebited).toBe(10000);
-			expect(balanceOf(1)).toBe(10000);
+			expect(balanceOf(7)).toBe(10000);
+			expect(balanceOf(2)).toBe(10500);
 		});
 
 		it("requires both confirmation and reasonCode at 10,000.01", async () => {
@@ -332,7 +335,34 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 			await expectApolloError(transfer("1", "3", 10000.01, true), "BAD_USER_INPUT", ErrorMessages.TRANSFER_REASON_REQUIRED);
 			await expectApolloError(transfer("1", "3", 10000.01, false, "RENT"), "BAD_USER_INPUT", ErrorMessages.TRANSFER_CONFIRMATION_REQUIRED);
 
-			await expect(transfer("1", "3", 10000.01, true, "RENT")).resolves.toMatchObject({ amountDebited: 10000 });
+			await expectApolloError(transfer("1", "3", 10000.01, true, "RENT"), "BAD_USER_INPUT", ErrorMessages.TRANSFER_FRACTIONAL_AMOUNT);
+			expect(getConnectionSpy).not.toHaveBeenCalled();
+		});
+
+		it("requires confirmation and reasonCode for EUR 9,500 to USD (USD 10,545 equivalent)", async () => {
+			await expectApolloError(transfer("1", "2", 9500), "BAD_USER_INPUT", ErrorMessages.TRANSFER_CONFIRMATION_REQUIRED);
+			await expectApolloError(transfer("1", "2", 9500, true), "BAD_USER_INPUT", ErrorMessages.TRANSFER_REASON_REQUIRED);
+			expect(balanceOf(1)).toBe(20000);
+			expect(balanceOf(2)).toBe(500);
+			expect(db.transactions).toEqual([]);
+
+			const result = await transfer("1", "2", 9500, true, "HOUSE_DEPOSIT");
+			expect(result.amountCredited).toBe(10545);
+			expect(balanceOf(2)).toBe(11045);
+		});
+
+		it("requires confirmation for GBP over 8,000 to USD but not at exactly GBP 8,000", async () => {
+			await expectApolloError(transfer("8", "2", 8001), "BAD_USER_INPUT", ErrorMessages.TRANSFER_CONFIRMATION_REQUIRED);
+			await expectApolloError(transfer("8", "2", 8001, true, " "), "BAD_USER_INPUT", ErrorMessages.TRANSFER_REASON_REQUIRED);
+			expect(balanceOf(8)).toBe(20000);
+
+			await expect(transfer("8", "2", 8000)).resolves.toMatchObject({ amountCredited: 10000 });
+			await expect(transfer("8", "2", 8001, true, "SAVINGS")).resolves.toMatchObject({ amountCredited: 10001 });
+		});
+
+		it("applies the USD-equivalent limit to same-currency EUR transfers too", async () => {
+			await expectApolloError(transfer("1", "3", 9010), "BAD_USER_INPUT", ErrorMessages.TRANSFER_CONFIRMATION_REQUIRED);
+			await expect(transfer("1", "3", 9009)).resolves.toMatchObject({ amountDebited: 9009 });
 		});
 	});
 
@@ -346,8 +376,14 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 			await expectApolloError(transfer("1", "3", "100" as unknown as number), "BAD_USER_INPUT", ErrorMessages.TRANSFER_INVALID_AMOUNT);
 		});
 
-		it("rejects amounts that round to less than one whole currency unit", async () => {
-			await expectApolloError(transfer("1", "3", 0.4), "BAD_USER_INPUT", ErrorMessages.TRANSFER_AMOUNT_TOO_SMALL);
+		it.each([0.4, 1.4, 1.5, 100.01, 9999.99])("rejects the fractional amount %p instead of rounding it", async (amount) => {
+			await expectApolloError(transfer("1", "3", amount), "BAD_USER_INPUT", ErrorMessages.TRANSFER_FRACTIONAL_AMOUNT);
+			expect(getConnectionSpy).not.toHaveBeenCalled();
+			expect(balanceOf(1)).toBe(20000);
+		});
+
+		it("rejects a confirmed high-value fractional amount instead of rounding it", async () => {
+			await expectApolloError(transfer("1", "3", 10000.4, true, "RENT"), "BAD_USER_INPUT", ErrorMessages.TRANSFER_FRACTIONAL_AMOUNT);
 			expect(getConnectionSpy).not.toHaveBeenCalled();
 		});
 

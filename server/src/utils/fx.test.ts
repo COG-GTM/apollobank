@@ -1,4 +1,4 @@
-import { FX_RATES, getFxRate } from "./fx";
+import { exceedsUsdThreshold, FX_RATES, getFxRate } from "./fx";
 
 describe("getFxRate", () => {
 	it("returns 1 for same-currency pairs", () => {
@@ -22,5 +22,20 @@ describe("getFxRate", () => {
 		expect(getFxRate("constructor", "EUR")).toBeUndefined();
 		expect(getFxRate("EUR", "toString")).toBeUndefined();
 		expect(Object.keys(FX_RATES)).toEqual(["EUR", "USD", "GBP"]);
+	});
+});
+
+describe("exceedsUsdThreshold", () => {
+	it("compares the USD-equivalent amount against the threshold", () => {
+		expect(exceedsUsdThreshold(10000, "USD", 10000)).toBe(false);
+		expect(exceedsUsdThreshold(10001, "USD", 10000)).toBe(true);
+		expect(exceedsUsdThreshold(9009, "EUR", 10000)).toBe(false);
+		expect(exceedsUsdThreshold(9500, "EUR", 10000)).toBe(true);
+		expect(exceedsUsdThreshold(8000, "GBP", 10000)).toBe(false);
+		expect(exceedsUsdThreshold(8001, "GBP", 10000)).toBe(true);
+	});
+
+	it("treats currencies without a USD rate as over the threshold", () => {
+		expect(exceedsUsdThreshold(1, "JPY", 10000)).toBe(true);
 	});
 });
