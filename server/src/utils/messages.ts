@@ -12,4 +12,8 @@ export enum ErrorMessages {
 	DELETE_ACCOUNT = "Failed to destroy account.",
 	BALANCE_LESS_THAN = "Your account balance has fallen below 0. Please top up before deleting.",
 	BALANCE_GREATER_THAN = "Your account balance is greater than 0. Please exchange your funds before deleting.",
+	NOT_AUTHENTICATED = "Not authenticated",
+	TRANSACTION_ID_INVALID = "Transaction ID must be a positive integer.",
+	TRANSACTION_NOT_FOUND = "Transaction not found.",
+	TRANSACTION_LOOKUP_FAILED = "Failed to retrieve transaction. Please try again later.",
 }

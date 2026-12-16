@@ -3,8 +3,12 @@ import { Transaction } from "./../entity/Transaction";
 import { User } from "./../entity/User";
 import { MyContext } from "./../MyContext";
 import { isAuth } from "../middleware";
-import { Resolver, Query, UseMiddleware, Ctx, Mutation, Arg, Float } from "type-graphql";
+import { ErrorMessages } from "./../utils/messages";
+import { Resolver, Query, UseMiddleware, Ctx, Mutation, Arg, Float, ID } from "type-graphql";
+import { ApolloError, AuthenticationError, UserInputError } from "apollo-server-express";
 import faker from "faker";
+
+const MAX_TRANSACTION_ID = 2147483647;
 
 @Resolver()
 export class TransactionResolver {
@@ -33,6 +37,50 @@ export class TransactionResolver {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Read-only query returning a single transaction, scoped to the authenticated user's own accounts.
+	 * Transactions owned by other users are reported exactly like nonexistent ones (NOT_FOUND).
+	 * @param id
+	 * @param param1
+	 */
+	@Query(() => Transaction)
+	@UseMiddleware(isAuth)
+	async transaction(
+		@Arg("id", () => ID) id: string,
+		@Ctx() { payload }: MyContext
+	): Promise<Transaction> {
+		if (!payload || payload.userId === undefined || payload.userId === null) {
+			throw new AuthenticationError(ErrorMessages.NOT_AUTHENTICATED);
+		}
+
+		const trimmedId: string = typeof id === "string" ? id.trim() : "";
+		const transactionId: number = Number(trimmedId);
+
+		if (!/^[1-9]\d*$/.test(trimmedId) || transactionId > MAX_TRANSACTION_ID) {
+			throw new UserInputError(ErrorMessages.TRANSACTION_ID_INVALID, { argumentName: "id" });
+		}
+
+		let transaction: Transaction | undefined;
+
+		try {
+			transaction = await Transaction.createQueryBuilder("transaction")
+				.innerJoin("transaction.account", "account")
+				.innerJoin("account.owner", "owner")
+				.where("transaction.id = :transactionId", { transactionId })
+				.andWhere("owner.id = :userId", { userId: payload.userId })
+				.getOne();
+		} catch (err) {
+			console.error("Transaction lookup failed", err);
+			throw new ApolloError(ErrorMessages.TRANSACTION_LOOKUP_FAILED, "INTERNAL_SERVER_ERROR");
+		}
+
+		if (!transaction) {
+			throw new ApolloError(ErrorMessages.TRANSACTION_NOT_FOUND, "NOT_FOUND");
+		}
+
+		return transaction;
 	}
 
 	/**
