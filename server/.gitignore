@@ -6,4 +6,5 @@ tmp/
 temp/
 .env
 dist
-.env.prodcoverage
+.env.prod
+coverage
