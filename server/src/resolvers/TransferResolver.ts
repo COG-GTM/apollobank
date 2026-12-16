@@ -6,7 +6,7 @@ import { MyContext } from "../MyContext";
 import { Account } from "../entity/Account";
 import { User } from "../entity/User";
 import { ErrorMessages, SuccessMessages } from "../utils/messages";
-import { log, maskAccountNumber } from "../utils/logger";
+import { CONTROL_CHARACTERS, log } from "../utils/logger";
 
 export const MAX_TRANSFER_AMOUNT = 10000;
 
@@ -100,11 +100,14 @@ export class TransferResolver {
 		}
 
 		const attempt: TransferAttempt = { userId: String(payload.userId), accountId: null };
+		const visibleRecipient: string = recipient.replace(CONTROL_CHARACTERS, "").replace(/\s/g, "");
+		const maskedRecipient: string = visibleRecipient.length > 4 ? `****${visibleRecipient.slice(-4)}` : "****";
+
 		const logAttempt = (outcome: TransferOutcome, reasonCode: TransferReasonCode): void => {
 			log("INFO", "transfer_attempt", {
 				sender: attempt.userId,
 				senderAccountId: attempt.accountId,
-				recipient: maskAccountNumber(recipient),
+				recipient: maskedRecipient,
 				amount,
 				currency: fromCurrency,
 				outcome,

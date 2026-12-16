@@ -2,18 +2,8 @@ export type LogLevel = "INFO" | "AUDIT" | "ERROR";
 
 export type LogFields = Record<string, string | number | null>;
 
-const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;
+export const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;
 const MAX_LOGGED_STRING_LENGTH = 256;
-
-/**
- * Masks a user-entered account number or IBAN for logging: control characters and whitespace are removed and
- * only the last 4 characters are kept, so a full account number never reaches the logs
- * @param value
- */
-export const maskAccountNumber = (value: string): string => {
-	const visible: string = value.replace(CONTROL_CHARACTERS, "").replace(/\s/g, "");
-	return visible.length > 4 ? `****${visible.slice(-4)}` : "****";
-};
 
 /**
  * Writes one structured JSON log line to stdout. Newlines and other control characters are stripped from

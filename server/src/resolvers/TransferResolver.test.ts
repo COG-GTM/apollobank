@@ -220,6 +220,14 @@ describe("TransferResolver.transfer", () => {
 			});
 		});
 
+		it("fully masks a recipient of 4 characters or fewer", async () => {
+			await expect(resolver.transfer("GBP", " ab\ncd ", 100, context())).rejects.toThrow(
+				ErrorMessages.TRANSFER_RECIPIENT
+			);
+
+			expect(infoLogs()[0]).toMatchObject({ recipient: "****", outcome: "RECIPIENT_NOT_FOUND" });
+		});
+
 		it("rejects a recipient that has no account in the sender's currency", async () => {
 			senderAccount.currency = "EUR";
 
