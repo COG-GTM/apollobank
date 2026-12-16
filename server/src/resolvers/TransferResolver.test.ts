@@ -260,12 +260,43 @@ describe("TransferResolver.transfer", () => {
 		});
 	});
 
+	describe("GraphQL error codes", () => {
+		it.each([
+			["a zero amount", "GBP", RECIPIENT_IBAN, 0, "BAD_USER_INPUT"],
+			["an amount of 10000.01", "GBP", RECIPIENT_IBAN, MAX_TRANSFER_AMOUNT + 0.01, "BAD_USER_INPUT"],
+			["insufficient funds", "GBP", RECIPIENT_IBAN, 5000, "BAD_USER_INPUT"],
+			["an unknown recipient", "GBP", "GB00 UNKNOWN", 100, "NOT_FOUND"],
+			["no sender account in that currency", "USD", RECIPIENT_IBAN, 100, "NOT_FOUND"],
+		])("tags %s with %s", async (_label, currency, recipient, amount, code) => {
+			await expect(resolver.transfer(currency, recipient, amount, context())).rejects.toMatchObject({
+				extensions: { code },
+			});
+		});
+
+		it("tags an unexpected failure with INTERNAL_SERVER_ERROR", async () => {
+			increment.mockRejectedValue(new Error("connection reset"));
+
+			await expect(resolver.transfer("GBP", RECIPIENT_IBAN, 100, context())).rejects.toMatchObject({
+				message: ErrorMessages.TRANSFER,
+				extensions: { code: "INTERNAL_SERVER_ERROR" },
+			});
+		});
+
+		it("tags a missing auth payload with UNAUTHENTICATED", async () => {
+			await expect(
+				resolver.transfer("GBP", RECIPIENT_IBAN, 100, { payload: undefined } as MyContext)
+			).rejects.toMatchObject({ message: "Not authenticated", extensions: { code: "UNAUTHENTICATED" } });
+			expect(writeSpy).not.toHaveBeenCalled();
+		});
+	});
+
 	describe("guardrails", () => {
 		it.each([
 			[0, ErrorMessages.TRANSFER_INVALID_AMOUNT, "INVALID_AMOUNT"],
 			[-50, ErrorMessages.TRANSFER_INVALID_AMOUNT, "INVALID_AMOUNT"],
 			[10.5, ErrorMessages.TRANSFER_INVALID_AMOUNT, "INVALID_AMOUNT"],
 			[NaN, ErrorMessages.TRANSFER_INVALID_AMOUNT, "INVALID_AMOUNT"],
+			[MAX_TRANSFER_AMOUNT + 0.01, ErrorMessages.TRANSFER_OVER_LIMIT, "AMOUNT_OVER_LIMIT"],
 			[MAX_TRANSFER_AMOUNT + 1, ErrorMessages.TRANSFER_OVER_LIMIT, "AMOUNT_OVER_LIMIT"],
 			[250000, ErrorMessages.TRANSFER_OVER_LIMIT, "AMOUNT_OVER_LIMIT"],
 		])("rejects an amount of %p with a clear error", async (amount, message, reasonCode) => {
@@ -481,6 +512,7 @@ describe("GraphQL schema", () => {
 		});
 
 		expect(result.errors![0].message).toBe("Not authenticated");
+		expect(result.errors![0].extensions).toMatchObject({ code: "UNAUTHENTICATED" });
 		expect(writeSpy).not.toHaveBeenCalled();
 	});
 
@@ -495,6 +527,7 @@ describe("GraphQL schema", () => {
 		});
 
 		expect(result.errors![0].message).toBe(ErrorMessages.TRANSFER_OVER_LIMIT);
+		expect(result.errors![0].extensions).toMatchObject({ code: "BAD_USER_INPUT" });
 		expect(writeSpy).toHaveBeenCalledTimes(2);
 	});
 });

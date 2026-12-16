@@ -1,4 +1,5 @@
-import { Resolver, Mutation, Arg, Ctx, UseMiddleware, ObjectType, Field } from "type-graphql";
+import { Resolver, Mutation, Arg, Ctx, UseMiddleware, ObjectType, Field, MiddlewareFn } from "type-graphql";
+import { ApolloError, AuthenticationError, UserInputError } from "apollo-server-express";
 import { getConnection } from "typeorm";
 import { isAuth } from "../middleware";
 import { MyContext } from "../MyContext";
@@ -47,6 +48,29 @@ class TransferRejection extends Error {
 	}
 }
 
+const toGraphQLError = (rejection: TransferRejection): ApolloError => {
+	switch (rejection.reasonCode) {
+		case TransferReasonCode.RECIPIENT_NOT_FOUND:
+		case TransferReasonCode.SENDER_ACCOUNT_NOT_FOUND:
+			return new ApolloError(rejection.message, "NOT_FOUND");
+		case TransferReasonCode.INTERNAL_ERROR:
+			return new ApolloError(rejection.message, "INTERNAL_SERVER_ERROR");
+		default:
+			return new UserInputError(rejection.message);
+	}
+};
+
+// Runs the shared isAuth check but reports its failure with the UNAUTHENTICATED code
+const isAuthWithCode: MiddlewareFn<MyContext> = async (action, next) => {
+	try {
+		await isAuth(action, async () => undefined);
+	} catch (err) {
+		throw new AuthenticationError(err instanceof Error ? err.message : String(err));
+	}
+
+	return next();
+};
+
 interface TransferAttempt {
 	userId: string;
 	accountId: number | null;
@@ -64,7 +88,7 @@ export class TransferResolver {
 	 * @param param3
 	 */
 	@Mutation(() => TransferResponse)
-	@UseMiddleware(isAuth)
+	@UseMiddleware(isAuthWithCode)
 	async transfer(
 		@Arg("fromCurrency") fromCurrency: string,
 		@Arg("recipient") recipient: string,
@@ -72,7 +96,7 @@ export class TransferResolver {
 		@Ctx() { payload }: MyContext
 	): Promise<TransferResponse> {
 		if (!payload) {
-			throw new Error("Not authenticated");
+			throw new AuthenticationError("Not authenticated");
 		}
 
 		const attempt: TransferAttempt = { userId: String(payload.userId), accountId: null };
@@ -122,7 +146,7 @@ export class TransferResolver {
 				action: "TRANSFER_REJECTED",
 				reasonCode: rejection.reasonCode,
 			});
-			throw new Error(rejection.message);
+			throw toGraphQLError(rejection);
 		}
 	}
 
@@ -132,19 +156,19 @@ export class TransferResolver {
 		recipient: string,
 		amount: number
 	): Promise<TransferResponse> {
-		if (!Number.isInteger(amount) || amount <= 0) {
-			throw new TransferRejection(
-				TransferOutcome.REJECTED,
-				TransferReasonCode.INVALID_AMOUNT,
-				ErrorMessages.TRANSFER_INVALID_AMOUNT
-			);
-		}
-
 		if (amount > MAX_TRANSFER_AMOUNT) {
 			throw new TransferRejection(
 				TransferOutcome.REJECTED,
 				TransferReasonCode.AMOUNT_OVER_LIMIT,
 				ErrorMessages.TRANSFER_OVER_LIMIT
+			);
+		}
+
+		if (!Number.isInteger(amount) || amount <= 0) {
+			throw new TransferRejection(
+				TransferOutcome.REJECTED,
+				TransferReasonCode.INVALID_AMOUNT,
+				ErrorMessages.TRANSFER_INVALID_AMOUNT
 			);
 		}
 
