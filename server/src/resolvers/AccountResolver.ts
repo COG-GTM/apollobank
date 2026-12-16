@@ -10,12 +10,15 @@ import {
 	Arg,
 	ObjectType,
 	Field,
+	ID,
 } from "type-graphql";
+import { ApolloError, AuthenticationError } from "apollo-server-express";
 import { MyContext } from "../MyContext";
 import { User } from "../entity/User";
 import { Account } from "../entity/Account";
 import { createRandomSortCode, createRandomIbanCode } from "../utils/createRandom";
 import { SuccessMessages } from "../utils/messages";
+import { normalizeNickname, parseAccountId } from "../utils/validation";
 
 @ObjectType()
 class AccountResponse {
@@ -302,5 +305,49 @@ export class AccountResolver {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Mutation for setting or clearing the nickname of one of the authenticated user's accounts
+	 * @param accountId
+	 * @param nickname
+	 * @param param2
+	 */
+	@Mutation(() => Account)
+	@UseMiddleware(isAuth)
+	async setAccountNickname(
+		@Arg("accountId", () => ID) accountId: string,
+		@Arg("nickname", () => String, { nullable: true }) nickname: string | null | undefined,
+		@Ctx() { payload }: MyContext
+	): Promise<Account> {
+		if (!payload) {
+			throw new AuthenticationError(ErrorMessages.NOT_AUTHENTICATED);
+		}
+
+		const id: number = parseAccountId(accountId);
+		const normalizedNickname: string | null = normalizeNickname(nickname);
+
+		let account: Account | undefined;
+		try {
+			// Scoping the lookup to the owner makes other customers' accounts indistinguishable from missing ones
+			account = await Account.findOne({ where: { id, owner: { id: payload.userId } } });
+		} catch (error) {
+			console.error(error);
+			throw new ApolloError(ErrorMessages.SET_ACCOUNT_NICKNAME, "INTERNAL_SERVER_ERROR");
+		}
+
+		if (!account) {
+			throw new ApolloError(ErrorMessages.ACCOUNT_NOT_FOUND, "NOT_FOUND");
+		}
+
+		try {
+			await Account.update({ id: account.id }, { nickname: normalizedNickname });
+		} catch (error) {
+			console.error(error);
+			throw new ApolloError(ErrorMessages.SET_ACCOUNT_NICKNAME, "INTERNAL_SERVER_ERROR");
+		}
+
+		account.nickname = normalizedNickname;
+		return account;
 	}
 }

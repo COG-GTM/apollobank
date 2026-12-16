@@ -36,6 +36,10 @@ export class Account extends BaseEntity {
 	@Column({ default: 1000 })
 	balance: number;
 
+	@Field(() => String, { nullable: true })
+	@Column({ type: "varchar", length: 40, nullable: true })
+	nickname: string | null;
+
 	@OneToMany(() => Transaction, (transaction) => transaction.account, { onDelete: "CASCADE" })
 	transactions: Transaction[];
 }
