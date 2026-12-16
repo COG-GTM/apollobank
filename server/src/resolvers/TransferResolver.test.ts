@@ -118,7 +118,7 @@ describe("TransferResolver.transfer", () => {
 				event: "transfer_attempt",
 				sender: "1",
 				senderAccountId: 10,
-				recipient: RECIPIENT_IBAN,
+				recipient: "****2222",
 				amount: 100,
 				currency: "GBP",
 				outcome: "SUCCESS",
@@ -134,12 +134,16 @@ describe("TransferResolver.transfer", () => {
 				userId: "1",
 				accountId: 10,
 				action: "TRANSFER_DEBIT",
+				amount: 100,
+				currency: "GBP",
 				reasonCode: "SUCCESS",
 			});
 			expect(audits[1]).toMatchObject({
 				userId: "2",
 				accountId: 20,
 				action: "TRANSFER_CREDIT",
+				amount: 100,
+				currency: "GBP",
 				reasonCode: "SUCCESS",
 			});
 		});
@@ -153,10 +157,10 @@ describe("TransferResolver.transfer", () => {
 			expect(infoLogs()[0].outcome).toBe("SUCCESS");
 		});
 
-		it("finds the recipient when the entered IBAN has surrounding spaces and logs it as entered", async () => {
+		it("finds the recipient when the entered IBAN has surrounding spaces and logs it masked", async () => {
 			await resolver.transfer("GBP", `  ${RECIPIENT_IBAN} `, 100, context());
 
-			expect(infoLogs()[0]).toMatchObject({ recipient: `  ${RECIPIENT_IBAN} `, outcome: "SUCCESS" });
+			expect(infoLogs()[0]).toMatchObject({ recipient: "****2222", outcome: "SUCCESS" });
 		});
 
 		it("logs a null recipient user id when the recipient account has no loaded owner", async () => {
@@ -180,7 +184,7 @@ describe("TransferResolver.transfer", () => {
 			expect(infoLogs()[0]).toMatchObject({
 				sender: "1",
 				senderAccountId: 10,
-				recipient: RECIPIENT_IBAN,
+				recipient: "****2222",
 				amount: 1001,
 				outcome: "INSUFFICIENT_FUNDS",
 				reasonCode: "INSUFFICIENT_FUNDS",
@@ -202,7 +206,7 @@ describe("TransferResolver.transfer", () => {
 	});
 
 	describe("RECIPIENT_NOT_FOUND", () => {
-		it("rejects an unknown IBAN with a clear error and logs the recipient as entered", async () => {
+		it("rejects an unknown IBAN with a clear error and logs the last 4 characters of the recipient", async () => {
 			await expect(
 				resolver.transfer("GBP", "GB99 AP0L 0000 0000 0000 00", 100, context())
 			).rejects.toThrow(ErrorMessages.TRANSFER_RECIPIENT);
@@ -210,7 +214,7 @@ describe("TransferResolver.transfer", () => {
 			expect(debitExecute).not.toHaveBeenCalled();
 			expect(infoLogs()).toHaveLength(1);
 			expect(infoLogs()[0]).toMatchObject({
-				recipient: "GB99 AP0L 0000 0000 0000 00",
+				recipient: "****0000",
 				amount: 100,
 				outcome: "RECIPIENT_NOT_FOUND",
 			});
@@ -238,10 +242,10 @@ describe("TransferResolver.transfer", () => {
 				true
 			);
 			expect(infoLogs()).toHaveLength(1);
-			expect(infoLogs()[0]).toMatchObject({
-				recipient: `${RECIPIENT_IBAN}{"level":"INFO","event":"transfer_attempt","outcome":"SUCCESS"}[2K`,
-				outcome: "RECIPIENT_NOT_FOUND",
-			});
+			expect(infoLogs()[0]).toMatchObject({ recipient: "****}[2K", outcome: "RECIPIENT_NOT_FOUND" });
+			expect(writeSpy.mock.calls.map((call) => call[0] as string).join("")).not.toContain(
+				'"outcome":"SUCCESS"'
+			);
 		});
 	});
 
@@ -252,9 +256,9 @@ describe("TransferResolver.transfer", () => {
 			await expect(resolver.transfer("GBP", "GB00 WRONG AGAIN", 50, context())).rejects.toThrow();
 
 			expect(infoLogs().map((e) => [e.recipient, e.amount, e.outcome])).toEqual([
-				["GB00 WRONG", 100, "RECIPIENT_NOT_FOUND"],
-				[RECIPIENT_IBAN, 5000, "INSUFFICIENT_FUNDS"],
-				["GB00 WRONG AGAIN", 50, "RECIPIENT_NOT_FOUND"],
+				["****RONG", 100, "RECIPIENT_NOT_FOUND"],
+				["****2222", 5000, "INSUFFICIENT_FUNDS"],
+				["****GAIN", 50, "RECIPIENT_NOT_FOUND"],
 			]);
 			expect(auditLogs()).toHaveLength(3);
 		});
@@ -436,7 +440,7 @@ describe("TransferResolver.transfer", () => {
 	});
 
 	describe("audit trail", () => {
-		it("carries exactly userId, accountId, action, timestamp and reasonCode with no PII", async () => {
+		it("carries exactly userId, accountId, action, amount, currency, timestamp and reasonCode with no PII", async () => {
 			await resolver.transfer("GBP", RECIPIENT_IBAN, 100, context());
 			await expect(resolver.transfer("GBP", "GB00 WRONG", 100, context())).rejects.toThrow();
 
@@ -444,14 +448,50 @@ describe("TransferResolver.transfer", () => {
 			expect(audits).toHaveLength(3);
 			for (const audit of audits) {
 				expect(Object.keys(audit).sort()).toEqual(
-					["accountId", "action", "event", "level", "reasonCode", "timestamp", "userId"].sort()
+					[
+						"accountId",
+						"action",
+						"amount",
+						"currency",
+						"event",
+						"level",
+						"reasonCode",
+						"timestamp",
+						"userId",
+					].sort()
 				);
 				expect(typeof audit.timestamp).toBe("string");
+				expect(audit).toMatchObject({ amount: 100, currency: "GBP" });
 				const serialized = JSON.stringify(audit);
 				for (const pii of PII_VALUES) {
 					expect(serialized).not.toContain(pii);
 				}
 			}
+		});
+
+		it("never writes a full IBAN to any log line", async () => {
+			await resolver.transfer("GBP", RECIPIENT_IBAN, 100, context());
+			await expect(resolver.transfer("GBP", "GB99 AP0L 0000 0000 0000 00", 100, context())).rejects.toThrow();
+			await expect(resolver.transfer("GBP", RECIPIENT_IBAN, 5000, context())).rejects.toThrow();
+
+			const output = writeSpy.mock.calls.map((call) => call[0] as string).join("");
+			for (const iban of [RECIPIENT_IBAN, SENDER_IBAN, "GB99 AP0L 0000 0000 0000 00"]) {
+				expect(output).not.toContain(iban);
+				expect(output).not.toContain(iban.replace(/\s/g, ""));
+			}
+		});
+
+		it("records amount and currency on rejected audit records", async () => {
+			await expect(resolver.transfer("GBP", RECIPIENT_IBAN, 5000, context())).rejects.toThrow();
+
+			expect(auditLogs()).toEqual([
+				expect.objectContaining({
+					action: "TRANSFER_REJECTED",
+					amount: 5000,
+					currency: "GBP",
+					reasonCode: "INSUFFICIENT_FUNDS",
+				}),
+			]);
 		});
 
 		it("keeps the attempt log free of names, emails and the sender IBAN", async () => {

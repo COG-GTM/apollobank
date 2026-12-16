@@ -6,7 +6,7 @@ import { MyContext } from "../MyContext";
 import { Account } from "../entity/Account";
 import { User } from "../entity/User";
 import { ErrorMessages, SuccessMessages } from "../utils/messages";
-import { log } from "../utils/logger";
+import { log, maskAccountNumber } from "../utils/logger";
 
 export const MAX_TRANSFER_AMOUNT = 10000;
 
@@ -104,7 +104,7 @@ export class TransferResolver {
 			log("INFO", "transfer_attempt", {
 				sender: attempt.userId,
 				senderAccountId: attempt.accountId,
-				recipient,
+				recipient: maskAccountNumber(recipient),
 				amount,
 				currency: fromCurrency,
 				outcome,
@@ -144,6 +144,8 @@ export class TransferResolver {
 				userId: attempt.userId,
 				accountId: attempt.accountId,
 				action: "TRANSFER_REJECTED",
+				amount,
+				currency: fromCurrency,
 				reasonCode: rejection.reasonCode,
 			});
 			throw toGraphQLError(rejection);
@@ -254,12 +256,16 @@ export class TransferResolver {
 			userId: attempt.userId,
 			accountId: senderAccount.id,
 			action: "TRANSFER_DEBIT",
+			amount,
+			currency: fromCurrency,
 			reasonCode: TransferReasonCode.SUCCESS,
 		});
 		log("AUDIT", "transfer_state_change", {
 			userId: recipientAccount.owner ? String(recipientAccount.owner.id) : null,
 			accountId: recipientAccount.id,
 			action: "TRANSFER_CREDIT",
+			amount,
+			currency: fromCurrency,
 			reasonCode: TransferReasonCode.SUCCESS,
 		});
 

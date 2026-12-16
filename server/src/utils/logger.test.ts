@@ -1,4 +1,4 @@
-import { log } from "./logger";
+import { log, maskAccountNumber } from "./logger";
 
 describe("log", () => {
 	let writeSpy: jest.SpyInstance;
@@ -70,5 +70,20 @@ describe("log", () => {
 			"Failed to write INFO log for transfer_attempt:",
 			expect.any(Error)
 		);
+	});
+});
+
+describe("maskAccountNumber", () => {
+	it("keeps only the last 4 characters of an IBAN, ignoring spaces", () => {
+		expect(maskAccountNumber("GB22 AP0L 2222 2222 2222 5654")).toBe("****5654");
+	});
+
+	it("strips newlines and control characters before masking", () => {
+		expect(maskAccountNumber("GB22 AP0L 1234\n\r\u0000\u001b\u2028")).toBe("****1234");
+	});
+
+	it("fully masks values of 4 characters or fewer", () => {
+		expect(maskAccountNumber("abcd")).toBe("****");
+		expect(maskAccountNumber("")).toBe("****");
 	});
 });
