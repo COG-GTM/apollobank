@@ -131,7 +131,12 @@ export class TransferResolver {
 					throw new UserInputError(ErrorMessages.TRANSFER_INSUFFICIENT_FUNDS);
 				}
 
-				const amountCredited = Math.round(amountDebited * exchangeRate);
+				// Integer math on 2-decimal rates, rounded down so rounding can never create funds
+				const amountCredited = Math.floor((amountDebited * Math.round(exchangeRate * 100)) / 100);
+
+				if (amountCredited < 1) {
+					throw new UserInputError(ErrorMessages.TRANSFER_AMOUNT_TOO_SMALL);
+				}
 
 				await manager.update(Account, { id: fromAccount.id }, { balance: fromAccount.balance - amountDebited });
 				await manager.update(Account, { id: toAccount.id }, { balance: toAccount.balance + amountCredited });

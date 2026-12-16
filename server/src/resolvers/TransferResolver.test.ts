@@ -51,6 +51,7 @@ const seedDb = (): Db => ({
 		{ id: 3, ownerId: USER_ID, currency: "EUR", balance: 100 },
 		{ id: 4, ownerId: USER_ID, currency: "JPY", balance: 1000 },
 		{ id: 5, ownerId: OTHER_USER_ID, currency: "EUR", balance: 1000 },
+		{ id: 6, ownerId: USER_ID, currency: "GBP", balance: 100 },
 	],
 	transactions: [],
 });
@@ -182,6 +183,20 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 			expect(result.amountCredited).toBe(111);
 			expect(balanceOf(1)).toBe(19900);
 			expect(balanceOf(2)).toBe(611);
+		});
+
+		it("rounds cross-currency credits down without float error", async () => {
+			const result = await transfer("6", "1", 50);
+
+			expect(result.amountCredited).toBe(56);
+			expect(balanceOf(6)).toBe(50);
+			expect(balanceOf(1)).toBe(20056);
+		});
+
+		it("does not let rounding credit more than the converted value", async () => {
+			const result = await transfer("6", "2", 2);
+
+			expect(result.amountCredited).toBe(2);
 		});
 
 		it("records a transaction on both the source and destination accounts", async () => {
@@ -334,6 +349,13 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 		it("rejects amounts that round to less than one whole currency unit", async () => {
 			await expectApolloError(transfer("1", "3", 0.4), "BAD_USER_INPUT", ErrorMessages.TRANSFER_AMOUNT_TOO_SMALL);
 			expect(getConnectionSpy).not.toHaveBeenCalled();
+		});
+
+		it("rejects a transfer whose converted credit is less than one unit without moving funds", async () => {
+			await expectApolloError(transfer("2", "6", 1), "BAD_USER_INPUT", ErrorMessages.TRANSFER_AMOUNT_TOO_SMALL);
+			expect(balanceOf(2)).toBe(500);
+			expect(balanceOf(6)).toBe(100);
+			expect(db.transactions).toEqual([]);
 		});
 
 		it("blocks a transfer that would overdraft the source account below 0", async () => {
