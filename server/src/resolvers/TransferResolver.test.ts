@@ -54,6 +54,7 @@ const seedDb = (): Db => ({
 		{ id: 6, ownerId: USER_ID, currency: "GBP", balance: 100 },
 		{ id: 7, ownerId: USER_ID, currency: "USD", balance: 20000 },
 		{ id: 8, ownerId: USER_ID, currency: "GBP", balance: 20000 },
+		{ id: 9, ownerId: USER_ID, currency: "USD", balance: 2147483000 },
 	],
 	transactions: [],
 });
@@ -402,6 +403,26 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 			expect(balanceOf(2)).toBe(500);
 			expect(balanceOf(6)).toBe(100);
 			expect(db.transactions).toEqual([]);
+		});
+
+		it("rejects amounts over the 1,000,000 transfer limit before touching the DB", async () => {
+			await expectApolloError(transfer("1", "3", 1000001, true, "RENT"), "BAD_USER_INPUT", ErrorMessages.TRANSFER_AMOUNT_TOO_LARGE);
+			await expectApolloError(transfer("1", "3", Number.MAX_SAFE_INTEGER, true, "RENT"), "BAD_USER_INPUT", ErrorMessages.TRANSFER_AMOUNT_TOO_LARGE);
+			expect(getConnectionSpy).not.toHaveBeenCalled();
+		});
+
+		it("allows exactly 1,000,000 past the limit check", async () => {
+			await expectApolloError(transfer("1", "3", 1000000, true, "RENT"), "BAD_USER_INPUT", ErrorMessages.TRANSFER_INSUFFICIENT_FUNDS);
+		});
+
+		it("rejects a credit that would overflow the destination int4 balance without moving funds", async () => {
+			await expectApolloError(transfer("7", "9", 648), "BAD_USER_INPUT", ErrorMessages.TRANSFER_BALANCE_LIMIT);
+			expect(balanceOf(7)).toBe(20000);
+			expect(balanceOf(9)).toBe(2147483000);
+			expect(db.transactions).toEqual([]);
+
+			await transfer("7", "9", 647);
+			expect(balanceOf(9)).toBe(2147483647);
 		});
 
 		it("blocks a transfer that would overdraft the source account below 0", async () => {

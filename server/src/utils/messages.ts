@@ -17,6 +17,8 @@ export enum ErrorMessages {
 	TRANSFER_INVALID_ACCOUNT_ID = "Account IDs must be positive integers.",
 	TRANSFER_SAME_ACCOUNT = "You cannot transfer money from an account to itself.",
 	TRANSFER_INVALID_AMOUNT = "The transfer amount must be a finite number greater than 0.",
+	TRANSFER_AMOUNT_TOO_LARGE = "The transfer amount cannot exceed 1,000,000.",
+	TRANSFER_BALANCE_LIMIT = "This transfer would exceed the destination account's maximum balance.",
 	TRANSFER_FRACTIONAL_AMOUNT = "The transfer amount must be a whole number of currency units.",
 	TRANSFER_AMOUNT_TOO_SMALL = "The converted transfer amount must be at least 1 whole currency unit.",
 	TRANSFER_CONFIRMATION_REQUIRED = "Transfers over $10,000 (USD equivalent) require explicit confirmation (confirmed: true).",

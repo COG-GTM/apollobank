@@ -10,6 +10,9 @@ import { logTransferAudit, sanitizeReasonCode } from "../utils/auditLog";
 import { ErrorMessages, SuccessMessages } from "../utils/messages";
 
 export const HIGH_VALUE_TRANSFER_THRESHOLD = 10000;
+export const MAX_TRANSFER_AMOUNT = 1000000;
+// accounts.balance is a Postgres int4 column
+export const MAX_ACCOUNT_BALANCE = 2147483647;
 export const TRANSFER_OUT = "transfer out";
 export const TRANSFER_IN = "transfer in";
 
@@ -84,6 +87,10 @@ export class TransferResolver {
 			throw new UserInputError(ErrorMessages.TRANSFER_INVALID_AMOUNT);
 		}
 
+		if (amount > MAX_TRANSFER_AMOUNT) {
+			throw new UserInputError(ErrorMessages.TRANSFER_AMOUNT_TOO_LARGE);
+		}
+
 		const sanitizedReasonCode = sanitizeReasonCode(reasonCode);
 		const requireHighValueApproval = () => {
 			if (confirmed !== true) {
@@ -143,6 +150,10 @@ export class TransferResolver {
 
 				if (amountCredited < 1) {
 					throw new UserInputError(ErrorMessages.TRANSFER_AMOUNT_TOO_SMALL);
+				}
+
+				if (toAccount.balance + amountCredited > MAX_ACCOUNT_BALANCE) {
+					throw new UserInputError(ErrorMessages.TRANSFER_BALANCE_LIMIT);
 				}
 
 				await manager.update(Account, { id: fromAccount.id }, { balance: fromAccount.balance - amountDebited });
