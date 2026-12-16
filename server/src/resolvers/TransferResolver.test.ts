@@ -187,18 +187,28 @@ describe("TransferResolver.transferBetweenAccounts", () => {
 			expect(balanceOf(2)).toBe(611);
 		});
 
-		it("rounds cross-currency credits down without float error", async () => {
-			const result = await transfer("6", "1", 50);
+		it("rounds cross-currency credits down", async () => {
+			const result = await transfer("6", "1", 51);
 
-			expect(result.amountCredited).toBe(56);
-			expect(balanceOf(6)).toBe(50);
-			expect(balanceOf(1)).toBe(20056);
+			expect(result.amountCredited).toBe(57);
+			expect(balanceOf(6)).toBe(49);
+			expect(balanceOf(1)).toBe(20057);
 		});
 
 		it("does not let rounding credit more than the converted value", async () => {
 			const result = await transfer("6", "2", 2);
 
 			expect(result.amountCredited).toBe(2);
+		});
+
+		it("never increases funds when cycling EUR -> GBP -> EUR", async () => {
+			for (let i = 0; i < 5; i += 1) {
+				const out = await transfer("1", "8", 1000);
+				await transfer("8", "1", out.amountCredited);
+			}
+
+			expect(balanceOf(8)).toBe(20000);
+			expect(balanceOf(1)).toBeLessThan(20000);
 		});
 
 		it("records a transaction on both the source and destination accounts", async () => {

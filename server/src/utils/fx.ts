@@ -1,11 +1,12 @@
 /**
  * Deterministic FX rate table (source currency -> destination currency).
- * Mirrors the rates used by the existing `exchange` mutation.
+ * Based on the existing `exchange` mutation's rates, with USD->EUR and GBP->EUR lowered so that no
+ * round trip or three-currency cycle multiplies to more than 1 (cycling transfers can never create money).
  */
 export const FX_RATES: Readonly<Record<string, Readonly<Record<string, number>>>> = {
 	EUR: { EUR: 1, USD: 1.11, GBP: 0.89 },
-	USD: { USD: 1, EUR: 0.9, GBP: 0.8 },
-	GBP: { GBP: 1, USD: 1.25, EUR: 1.13 },
+	USD: { USD: 1, EUR: 0.89, GBP: 0.8 },
+	GBP: { GBP: 1, USD: 1.25, EUR: 1.12 },
 };
 
 /**

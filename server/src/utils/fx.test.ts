@@ -9,8 +9,8 @@ describe("getFxRate", () => {
 
 	it("returns the deterministic rate for supported cross-currency pairs", () => {
 		expect(getFxRate("EUR", "USD")).toBe(1.11);
-		expect(getFxRate("USD", "EUR")).toBe(0.9);
-		expect(getFxRate("GBP", "EUR")).toBe(1.13);
+		expect(getFxRate("USD", "EUR")).toBe(0.89);
+		expect(getFxRate("GBP", "EUR")).toBe(1.12);
 	});
 
 	it("returns undefined for unsupported pairs", () => {
@@ -22,6 +22,41 @@ describe("getFxRate", () => {
 		expect(getFxRate("constructor", "EUR")).toBeUndefined();
 		expect(getFxRate("EUR", "toString")).toBeUndefined();
 		expect(Object.keys(FX_RATES)).toEqual(["EUR", "USD", "GBP"]);
+	});
+});
+
+describe("FX_RATES arbitrage safety", () => {
+	const currencies = Object.keys(FX_RATES);
+	const rate = (from: string, to: string) => getFxRate(from, to) as number;
+
+	it("never multiplies to more than 1 on any round trip", () => {
+		currencies.forEach((a) =>
+			currencies.forEach((b) => expect(rate(a, b) * rate(b, a)).toBeLessThanOrEqual(1))
+		);
+	});
+
+	it("never multiplies to more than 1 on any three-currency cycle", () => {
+		currencies.forEach((a) =>
+			currencies.forEach((b) =>
+				currencies.forEach((c) => expect(rate(a, b) * rate(b, c) * rate(c, a)).toBeLessThanOrEqual(1))
+			)
+		);
+	});
+
+	it("never increases a whole-unit balance when cycling with floored credits", () => {
+		const convert = (amount: number, from: string, to: string) =>
+			Math.floor((amount * Math.round(rate(from, to) * 100)) / 100);
+
+		currencies.forEach((a) =>
+			currencies.forEach((b) =>
+				currencies.forEach((c) => {
+					for (let amount = 1; amount <= 5000; amount += 7) {
+						expect(convert(convert(convert(amount, a, b), b, c), c, a)).toBeLessThanOrEqual(amount);
+						expect(convert(convert(amount, a, b), b, a)).toBeLessThanOrEqual(amount);
+					}
+				})
+			)
+		);
 	});
 });
 
