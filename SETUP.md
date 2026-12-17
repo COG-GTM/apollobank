@@ -56,8 +56,6 @@ npm run dev
 
 Server listens on `http://localhost:4000` (GraphQL at `/graphql`, playground enabled).
 
-> **Note:** the `preinstall` hook runs `npx npm-force-resolutions`. It needs network access on first install.
-
 ## 3. Client
 
 ```bash
@@ -101,7 +99,6 @@ ESLINT_NO_DEV_ERRORS=true
 | `ECONNREFUSED 127.0.0.1:5432` on server start | Postgres isn't running. `brew services start postgresql@14`. |
 | `password authentication failed for user "postgres"` | Create the role: `psql -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres';"`. |
 | Dev server stuck on `Failed to compile` | TS errors are fatal without `TSC_COMPILE_ON_ERROR=true`. Re-export it and restart. |
-| `npx npm-force-resolutions` hangs | Needs network. Or remove it from `server/package.json`'s `preinstall` if you don't need the `minimist` resolution. |
 
 ## Restart cheat-sheet
 
