@@ -322,7 +322,7 @@ export const Dashboard: React.FC = () => {
                     <Grid container spacing={3}>
                         {data.accounts.length > 0 &&
                             data.accounts.map((account: Account) => {
-                                let svg: any | string;
+                                let svg: React.ReactNode;
                                 let currencyIcon: string = '';
                                 let fullCurrencyText: string = '';
 

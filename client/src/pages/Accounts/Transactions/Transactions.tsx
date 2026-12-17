@@ -28,7 +28,7 @@ export const Transactions: React.FC<TransactionProps> = ({ account, cardNumber, 
                 <div className={classes.transactionCards}>
                     {account.transactions.length > 0 &&
                         account.transactions.map((transaction: Transaction) => {
-                            let transactionIcon: any;
+                            let transactionIcon: React.ReactNode;
 
                             switch (transaction.transactionType) {
                                 case 'payment':

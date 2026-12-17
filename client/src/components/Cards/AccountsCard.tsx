@@ -7,7 +7,7 @@ import { ColorScheme, theme } from '../../utils/theme';
 import { useAccountsCardStyles, useNoAccountsCardStyles } from './styles/AccountsCard.style';
 
 interface AccountsCardProps {
-    svg: any | string;
+    svg: React.ReactNode;
     currencyIcon: string;
     fullCurrencyText: string;
     balance: number;
