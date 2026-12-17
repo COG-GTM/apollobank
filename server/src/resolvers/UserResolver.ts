@@ -48,8 +48,8 @@ export class UserResolver {
 
 		try {
 			const token: string = authorization.split(" ")[1];
-			const payload: any = verify(token, process.env.ACCESS_TOKEN_SECRET!);
-			context.payload = payload as any;
+			const payload = verify(token, process.env.ACCESS_TOKEN_SECRET!) as { userId: string };
+			context.payload = payload;
 			return User.findOne(payload.userId);
 		} catch (err) {
 			console.log(err);

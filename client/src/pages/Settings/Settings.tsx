@@ -108,7 +108,7 @@ export const Settings: React.FC = () => {
                     <List component="nav" aria-label="active-accounts">
                         {accounts.data &&
                             accounts.data.accounts.map((account: Account) => {
-                                let svg: any;
+                                let svg: React.ReactNode;
                                 let currencyFullText: string = '';
                                 let balance: string = '';
 

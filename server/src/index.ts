@@ -40,10 +40,13 @@ import "reflect-metadata";
 			return res.send({ ok: false, accessToken: "" });
 		}
 
-		let payload: any = null;
+		let payload: { userId: number; tokenVersion: number };
 
 		try {
-			payload = verify(token, process.env.REFRESH_TOKEN_SECRET!);
+			payload = verify(token, process.env.REFRESH_TOKEN_SECRET!) as {
+				userId: number;
+				tokenVersion: number;
+			};
 		} catch (err) {
 			console.log(err);
 			return res.send({ ok: false, accessToken: "" });

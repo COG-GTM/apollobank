@@ -18,7 +18,7 @@ interface TransactionCardProps {
     amount: string;
     time: string;
     card?: string;
-    transactionIcon?: any;
+    transactionIcon?: React.ReactNode;
     currencyIcon?: string;
 }
 

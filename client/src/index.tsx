@@ -22,7 +22,7 @@ const cache = new InMemoryCache({});
 const requestLink = new ApolloLink(
     (operation, forward) =>
         new Observable((observer) => {
-            let handle: any;
+            let handle: { unsubscribe(): void } | undefined;
             Promise.resolve(operation)
                 .then((operation) => {
                     const accessToken = getAccessToken();

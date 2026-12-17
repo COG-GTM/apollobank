@@ -1,5 +1,5 @@
 import React, { ComponentType, useState } from 'react';
-import { BrowserRouter, Switch, Route, Redirect } from 'react-router-dom';
+import { BrowserRouter, Switch, Route, Redirect, RouteComponentProps } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import { Home } from './pages/Home';
 import { Bye } from './pages/Bye';
@@ -17,7 +17,7 @@ import { Dashboard } from './pages/Dashboard/Dashboard';
 interface AuthenticatedRouteProps {
     exact?: boolean;
     path: string;
-    component: ComponentType<any>;
+    component: ComponentType<RouteComponentProps>;
 }
 
 // If an access token is identified, allow the user to access the route, otherwise route to the login page
@@ -47,7 +47,7 @@ const LoggedInRoute = ({ component: Component, ...rest }: AuthenticatedRouteProp
 export const Routes: React.FC = () => {
     const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
 
-    let backdrop: any;
+    let backdrop: JSX.Element | undefined;
 
     const drawerToggleClickHandler = () => {
         setSideDrawerOpen(true);
