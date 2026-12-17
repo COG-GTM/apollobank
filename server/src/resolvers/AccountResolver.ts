@@ -353,7 +353,19 @@ export class AccountResolver {
 			throw new ApolloError(ErrorMessages.ACCOUNT_NOT_FOUND, "NOT_FOUND");
 		}
 
-		account.nickname = normalizedNickname;
-		return account;
+		// Re-read so fields changed concurrently (e.g. a top-up's balance) are not returned stale
+		let updatedAccount: Account | undefined;
+		try {
+			updatedAccount = await Account.findOne({ where: { id, owner: { id: payload.userId } } });
+		} catch (error) {
+			console.error(error);
+			throw new ApolloError(ErrorMessages.SET_ACCOUNT_NICKNAME, "INTERNAL_SERVER_ERROR");
+		}
+
+		if (!updatedAccount) {
+			throw new ApolloError(ErrorMessages.ACCOUNT_NOT_FOUND, "NOT_FOUND");
+		}
+
+		return updatedAccount;
 	}
 }

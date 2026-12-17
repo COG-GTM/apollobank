@@ -30,9 +30,10 @@ interface StoredAccount {
 	ownerId: number;
 	currency: string;
 	nickname: string | null;
+	balance?: number;
 }
 
-const buildAccount = ({ id, currency, nickname }: StoredAccount): Account =>
+const buildAccount = ({ id, currency, nickname, balance = 1000 }: StoredAccount): Account =>
 	Object.assign(new Account(), {
 		id,
 		currency,
@@ -40,7 +41,7 @@ const buildAccount = ({ id, currency, nickname }: StoredAccount): Account =>
 		sortCode: "00-00-00",
 		iban: `GB00TEST${id}`,
 		bic: "TESTGB00",
-		balance: 1000,
+		balance,
 	});
 
 describe("AccountResolver nickname", () => {
@@ -303,6 +304,37 @@ describe("AccountResolver nickname", () => {
 			});
 			expect(response.data).toBeNull();
 		});
+
+		it("returns NOT_FOUND when the account is deleted right after the update", async () => {
+			updateSpy.mockImplementation((async (criteria: any) => {
+				store = store.filter((a) => a.id !== criteria.id);
+				return { affected: 1 };
+			}) as any);
+
+			const response = await execute({ accountId: "10", nickname: "Bills" });
+
+			expect(firstError(response).code).toBe("NOT_FOUND");
+			expect(response.data).toBeNull();
+		});
+
+		it("returns the balance committed by a concurrent top-up, not the stale one", async () => {
+			updateSpy.mockImplementation((async (criteria: any, changes: any) => {
+				store
+					.filter((a) => a.id === criteria.id)
+					.forEach((a) => Object.assign(a, changes, { balance: 1500 }));
+				return { affected: 1 };
+			}) as any);
+
+			const response = await execute(
+				{ accountId: "10", nickname: "Bills" },
+				`mutation SetAccountNickname($accountId: ID!, $nickname: String) {
+					setAccountNickname(accountId: $accountId, nickname: $nickname) { id nickname balance }
+				}`
+			);
+
+			expect(response.errors).toBeUndefined();
+			expect(response.data?.setAccountNickname).toEqual({ id: 10, nickname: "Bills", balance: 1500 });
+		});
 	});
 
 	describe("authentication", () => {
@@ -373,6 +405,22 @@ describe("AccountResolver nickname", () => {
 			expect(JSON.stringify(response.errors)).not.toContain("10.0.0.5");
 			expect(response.data).toBeNull();
 			expect(store[0].nickname).toBeNull();
+		});
+
+		it("returns INTERNAL_SERVER_ERROR without DB internals when re-reading the updated account fails", async () => {
+			findOneSpy
+				.mockImplementationOnce(async () => buildAccount(store[0]))
+				.mockRejectedValueOnce(new Error(DB_ERROR));
+
+			const response = await execute({ accountId: "10", nickname: "Bills" });
+
+			expect(firstError(response)).toEqual({
+				message: "Failed to update the account nickname. Please try again.",
+				code: "INTERNAL_SERVER_ERROR",
+				path: ["setAccountNickname"],
+			});
+			expect(JSON.stringify(response.errors)).not.toContain("10.0.0.5");
+			expect(response.data).toBeNull();
 		});
 	});
 });
