@@ -72,7 +72,7 @@ export class TransactionResolver {
 				.andWhere("owner.id = :userId", { userId: payload.userId })
 				.getOne();
 		} catch (err) {
-			console.error("Transaction lookup failed", err);
+			console.error("Transaction lookup failed", err instanceof Error ? `${err.name}: ${err.message}` : String(err));
 			throw new ApolloError(ErrorMessages.TRANSACTION_LOOKUP_FAILED, "INTERNAL_SERVER_ERROR");
 		}
 

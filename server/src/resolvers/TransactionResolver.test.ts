@@ -406,7 +406,9 @@ describe("TransactionResolver.transaction query", () => {
 		it("propagates a database failure as an explicit INTERNAL_SERVER_ERROR without leaking details", async () => {
 			// Arrange
 			const authorization = authHeader(OWN_TRANSACTION.ownerId);
-			const dbError = new Error('connect ECONNREFUSED 10.0.0.5:5432 relation "transactions"');
+			const dbError = Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:5432 relation "transactions"'), {
+				parameters: [OWN_TRANSACTION.id, OWN_TRANSACTION.ownerId],
+			});
 			queryBuilder.getOne.mockRejectedValueOnce(dbError);
 
 			// Act
@@ -417,7 +419,7 @@ describe("TransactionResolver.transaction query", () => {
 			expect(result.errors![0].message).toBe(ErrorMessages.TRANSACTION_LOOKUP_FAILED);
 			expect(result.errors![0].extensions).toEqual({ code: "INTERNAL_SERVER_ERROR" });
 			expect(JSON.stringify(result.errors)).not.toContain("ECONNREFUSED");
-			expect(console.error).toHaveBeenCalledWith("Transaction lookup failed", dbError);
+			expect(console.error).toHaveBeenCalledWith("Transaction lookup failed", `Error: ${dbError.message}`);
 		});
 
 		it("propagates a failure while building the query as INTERNAL_SERVER_ERROR", async () => {
