@@ -1,6 +1,8 @@
 import { MiddlewareFn } from "type-graphql";
 import { MyContext } from "./MyContext";
+import { ErrorMessages } from "./utils/messages";
 import { verify } from "jsonwebtoken";
+import { AuthenticationError } from "apollo-server-express";
 
 /**
  * Authentication middleware
@@ -12,7 +14,7 @@ export const isAuth: MiddlewareFn<MyContext> = ({ context }, next) => {
 	const authorization: string | undefined = context.req.headers["authorization"];
 
 	if (!authorization) {
-		throw new Error("Not authenticated");
+		throw new AuthenticationError(ErrorMessages.NOT_AUTHENTICATED);
 	}
 
 	try {
@@ -21,7 +23,7 @@ export const isAuth: MiddlewareFn<MyContext> = ({ context }, next) => {
 		context.payload = payload as any;
 	} catch (err) {
 		console.log(err);
-		throw new Error("Not authenticated");
+		throw new AuthenticationError(ErrorMessages.NOT_AUTHENTICATED);
 	}
 
 	return next();
