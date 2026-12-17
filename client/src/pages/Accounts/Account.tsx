@@ -61,7 +61,12 @@ export const Account: React.FC = () => {
     const [warningMessage, setWarningMessage] = useState<string>('');
     const [showLoadingIcon, setShowLoadingIcon] = useState<boolean>(false);
 
-    const location = useLocation<any>();
+    const location = useLocation<{
+        currency: string;
+        balance: number;
+        iban: string;
+        bic: string;
+    }>();
     const history = useHistory();
 
     // GraphQL Mutations
@@ -91,7 +96,7 @@ export const Account: React.FC = () => {
 
     let currencyIcon: string = '';
     let currencyFullText: string = '';
-    let svg: any | string;
+    let svg: React.ReactNode;
 
     // When the component mounts, fetch the account balance
     useEffect(() => {

@@ -3,7 +3,7 @@ import { useDialogStyles } from './Dialog.style';
 
 interface DialogProps {
     isOpen: boolean;
-    onClose: any;
+    onClose: () => void;
 }
 
 export const Dialog: React.FC<DialogProps> = ({ children, isOpen, onClose }) => {
