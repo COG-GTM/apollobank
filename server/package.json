@@ -8,10 +8,13 @@
 		"@types/cors": "^2.8.10",
 		"@types/express": "^4.17.11",
 		"@types/graphql": "^14.5.0",
+		"@types/jest": "^27.5.2",
 		"@types/jsonwebtoken": "^8.5.1",
 		"@types/node": "^14.14.35",
+		"jest": "^27.5.1",
 		"minimist": "^1.2.6",
 		"nodemon": "^2.0.7",
+		"ts-jest": "^27.1.5",
 		"ts-node": "9.1.1",
 		"typescript": "4.2.3"
 	},
@@ -37,7 +40,9 @@
 		"start": "ts-node src/index.ts",
 		"dev": "nodemon --exec ts-node src/index.ts",
 		"build": "tsc",
-		"seed": "ts-node src/seed.ts"
+		"seed": "ts-node src/seed.ts",
+		"test": "jest",
+		"test:coverage": "jest --coverage"
 	},
 	"overrides": {
 		"class-validator": ">=0.14.0",
@@ -48,5 +53,32 @@
 		"proxy-addr": ">=2.0.8",
 		"semver@5": "^5.7.3",
 		"sha.js": ">=2.4.12"
+	},
+	"jest": {
+		"preset": "ts-jest",
+		"testEnvironment": "node",
+		"roots": [
+			"<rootDir>/src"
+		],
+		"collectCoverageFrom": [
+			"src/resolvers/TransferResolver.ts",
+			"src/utils/fx.ts",
+			"src/utils/auditLog.ts",
+			"src/utils/formatError.ts",
+			"src/middleware.ts"
+		],
+		"coverageDirectory": "coverage",
+		"coverageReporters": [
+			"text",
+			"lcov"
+		],
+		"coverageThreshold": {
+			"global": {
+				"statements": 100,
+				"branches": 100,
+				"functions": 100,
+				"lines": 100
+			}
+		}
 	}
 }
