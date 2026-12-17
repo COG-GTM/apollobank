@@ -19,6 +19,7 @@ import { sendRefreshToken } from "../utils/sendRefreshToken";
 import { ErrorMessages } from "../utils/messages";
 import { getConnection } from "typeorm";
 import { verify } from "jsonwebtoken";
+import { ApolloError, AuthenticationError, ForbiddenError } from "apollo-server-express";
 
 @ObjectType()
 class LoginResponse {
@@ -28,6 +29,41 @@ class LoginResponse {
 	@Field(() => User)
 	user: User;
 }
+
+const getAuthenticatedUserId = (payload: MyContext["payload"]): number => {
+	const userId: number = Number(payload?.userId);
+
+	if (!Number.isInteger(userId) || userId <= 0) {
+		throw new AuthenticationError(ErrorMessages.NOT_AUTHENTICATED);
+	}
+
+	return userId;
+};
+
+/**
+ * Increments the user's tokenVersion, invalidating every refresh token issued before now
+ * Throws UNAUTHENTICATED if the user no longer exists and INTERNAL_SERVER_ERROR on backend failure
+ * @param userId
+ */
+const revokeRefreshTokens = async (userId: number): Promise<boolean> => {
+	let affected: number | undefined;
+
+	try {
+		const result = await getConnection()
+			.getRepository(User)
+			.increment({ id: userId }, "tokenVersion", 1);
+		affected = result.affected;
+	} catch (err) {
+		console.error(err);
+		throw new ApolloError(ErrorMessages.SIGN_OUT_ALL_DEVICES, "INTERNAL_SERVER_ERROR");
+	}
+
+	if (!affected) {
+		throw new AuthenticationError(ErrorMessages.NOT_AUTHENTICATED);
+	}
+
+	return true;
+};
 
 @Resolver()
 export class UserResolver {
@@ -69,12 +105,36 @@ export class UserResolver {
 	}
 
 	/**
-	 * Mutation to revoke the refresh token for a user
+	 * Mutation to revoke the refresh tokens for a user
+	 * Callers may only revoke their own refresh tokens: userId must match the authenticated user
 	 * @param userId
 	 */
 	@Mutation(() => Boolean)
-	async revokeRefreshTokensForUser(@Arg("userId", () => Int) userId: number) {
-		await getConnection().getRepository(User).increment({ id: userId }, "tokenVersion", 1);
+	@UseMiddleware(isAuth)
+	async revokeRefreshTokensForUser(
+		@Arg("userId", () => Int) userId: number,
+		@Ctx() { payload }: MyContext
+	) {
+		const ownerId: number = getAuthenticatedUserId(payload);
+
+		if (userId !== ownerId) {
+			throw new ForbiddenError(ErrorMessages.REVOKE_OTHER_USER);
+		}
+
+		return revokeRefreshTokens(ownerId);
+	}
+
+	/**
+	 * Mutation to sign the authenticated user out of all devices
+	 * Increments the user's tokenVersion so every previously issued refresh token is rejected,
+	 * then clears the current session's refresh token cookie
+	 * @param param0
+	 */
+	@Mutation(() => Boolean)
+	@UseMiddleware(isAuth)
+	async signOutAllDevices(@Ctx() { payload, res }: MyContext) {
+		await revokeRefreshTokens(getAuthenticatedUserId(payload));
+		sendRefreshToken(res, "");
 
 		return true;
 	}
