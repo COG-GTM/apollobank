@@ -21,6 +21,7 @@
 		"experimentalDecorators": true,
 		"resolveJsonModule": true,
 		"baseUrl": ".",
+		"skipLibCheck": true,
 		"types": ["node", "jest"]
 	},
 	"exclude": ["node_modules"],

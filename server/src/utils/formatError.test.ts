@@ -19,5 +19,8 @@ describe("formatError", () => {
 
 		expect(formatError(internal)).toBe(internal);
 		expect(formatError(noExtensions)).toBe(noExtensions);
+
+		const withoutExtensions = { message: 'Variable "$amount" got invalid value "abc".' } as GraphQLError;
+		expect(formatError(withoutExtensions)).toBe(withoutExtensions);
 	});
 });
