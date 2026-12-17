@@ -111,7 +111,7 @@ async function seed() {
 		}
 	}
 
-	console.log(`✅ Seed complete: ${users.length} users, demo login → demo@apollobank.com / password123`);
+	console.log(`✅ Seed complete: ${users.length} users, demo login → demo@apollobank.com (password redacted)`);
 	await getConnection().close();
 }
 
