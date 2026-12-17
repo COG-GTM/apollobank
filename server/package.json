@@ -12,7 +12,7 @@
 		"@types/jsonwebtoken": "^8.5.1",
 		"@types/node": "^14.14.35",
 		"jest": "^27.5.1",
-		"minimist": "^1.2.5",
+		"minimist": "^1.2.6",
 		"nodemon": "^2.0.7",
 		"ts-jest": "^27.1.5",
 		"ts-node": "9.1.1",
@@ -41,12 +41,18 @@
 		"dev": "nodemon --exec ts-node src/index.ts",
 		"build": "tsc",
 		"seed": "ts-node src/seed.ts",
-		"preinstall": "npx npm-force-resolutions",
 		"test": "jest",
 		"test:coverage": "jest --coverage"
 	},
-	"resolutions": {
-		"minimist": "1.2.8"
+	"overrides": {
+		"class-validator": ">=0.14.0",
+		"form-data@3": "^3.0.5",
+		"minimist": "$minimist",
+		"path-to-regexp@0": "^0.1.13",
+		"picomatch@2": "^2.3.2",
+		"proxy-addr": ">=2.0.8",
+		"semver@5": "^5.7.3",
+		"sha.js": ">=2.4.12"
 	},
 	"jest": {
 		"preset": "ts-jest",
