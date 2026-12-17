@@ -13,6 +13,8 @@ import { sendRefreshToken } from "./utils/sendRefreshToken";
 import { createTypeOrmConnection } from "./utils/createTypeOrmConnection";
 import { createConnection } from "typeorm";
 import { CardResolver } from "./resolvers/CardResolver";
+import { TransferResolver } from "./resolvers/TransferResolver";
+import { formatError } from "./utils/formatError";
 import "dotenv/config";
 import "reflect-metadata";
 
@@ -71,11 +73,12 @@ import "reflect-metadata";
 
 	const appolloServer: ApolloServer = new ApolloServer({
 		schema: await buildSchema({
-			resolvers: [UserResolver, AccountResolver, TransactionResolver, CardResolver],
+			resolvers: [UserResolver, AccountResolver, TransactionResolver, CardResolver, TransferResolver],
 		}),
 		introspection: true,
 		playground: true,
 		context: ({ req, res }) => ({ req, res }),
+		formatError,
 	});
 
 	appolloServer.applyMiddleware({ app, cors: false });
